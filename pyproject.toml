@@ -26,6 +26,8 @@ license = { file = "LICENSE" }
 # ADR 0026: the event schema lives in `devtools-rag-contracts` and nowhere else.
 # Pinned by tag in `[tool.uv.sources]` below, which is how ADR 0008 there says a
 # service pins it.
+# ADR 0030: `redis`, the synchronous client. Only the Redis adapter in
+# `infrastructure/` imports it.
 dependencies = [
     "alembic>=1.19.2",
     "devtools-rag-contracts",
@@ -33,6 +35,7 @@ dependencies = [
     "psycopg[binary]>=3.3.5",
     "pydantic>=2.13.5",
     "pydantic-settings>=2.15.0",
+    "redis>=7.0.0",
     "uvicorn>=0.38.0",
 ]
 
@@ -48,9 +51,8 @@ packages = ["src/rag_ingestion"]
 
 [dependency-groups]
 # ADR 0011: integration tests start their own containers.
-# Only the `postgres` extra for now. The `redis` one arrives with 4.3, which
-# is blocked on Phase 3 anyway; installing it early would be a dependency
-# nothing uses.
+# The `postgres` and `redis` extras: the Redis adapter's integration tests start
+# a real Redis the same way (4.3, ADR 0030).
 # `httpx2`, not `httpx`. Starlette 1.6 deprecated `httpx` for its `TestClient`
 # and asks for `httpx2` by name; the warning was reproduced before choosing.
 # See ADR 0015.
@@ -62,7 +64,7 @@ dev = [
     "mypy>=2.3.1",
     "pytest>=8.4.2",
     "ruff>=0.16.5",
-    "testcontainers[postgres]>=4.15.0",
+    "testcontainers[postgres,redis]>=4.15.0",
 ]
 
 # ADR 0002: Python 3.14.
