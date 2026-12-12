@@ -29,7 +29,7 @@ and that `MAXLEN ~` trims a stream (ADR 0029).
   commands, maximum data size, free databases per account. ADR 0027 quotes 500K
   commands, 256 MB and one database, from a search made on 2026-11-24. Plans change.
 - **Every key here starts with `test:`**, so it cannot be confused with the relay's
-  real stream, `rag:events`. Delete the test data at the end (Part E).
+  real stream, `documents.events`. Delete the test data at the end (Part E).
 
 ## About the replies shown here
 

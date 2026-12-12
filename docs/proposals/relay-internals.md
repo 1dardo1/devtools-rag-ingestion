@@ -143,12 +143,17 @@ it would make the adapter depend on a vendor-specific API when the Redis protoco
 is the standard. Recorded here because it is the natural alternative if the
 Upstash test in ADR 0027 shows the free plan cannot use the Redis protocol.
 
-### 8. Configuration: three values, read from the environment (needs approval)
+### 8. Configuration: two values, read from the environment (needs approval)
 
-`REDIS_URL`, `RELAY_BATCH_SIZE` (default 100) and `RELAY_STREAM_NAME` (default
-`rag:events`). `REDIS_URL` is a secret, so it lives in the GitHub Environment and
-the developer's `.env`, and never in the repository. The guard
-`tests/unit/test_no_secret_is_committed.py` must still pass.
+`REDIS_URL` and `RELAY_BATCH_SIZE` (default 100). `REDIS_URL` is a secret, so it
+lives in the GitHub Environment and the developer's `.env`, and never in the
+repository. The guard `tests/unit/test_no_secret_is_committed.py` must still pass.
+
+*Corrected 2026-12-12:* this section named a third value, `RELAY_STREAM_NAME`
+(default `rag:events`). The stream's name is the contract's, `STREAM_NAME`
+(`documents.events`, from `rag_contracts.events`), so there is nothing to
+configure and no override. The alarm threshold is a command-line argument,
+`--alarm-after-minutes` (default 30), and not a setting.
 
 ## What this does NOT include
 

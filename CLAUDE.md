@@ -322,9 +322,9 @@ on whether its free plan persists data and counts stream commands normally, whic
 nobody has verified; (2) ~~the `GET /outbox/backlog` endpoint~~ — built, in two pull requests;
 (3) ~~a proposal for the relay itself~~ — merged, with its decisions recorded as
 ADRs 0028 to 0030 (see below); (4) the relay's implementation, in pull requests of
-their own: **the core and the PostgreSQL adapter are merged** (#60, #62), **the
-Redis adapter is in review** (`infrastructure/redis/`), and what remains is the
-`--once` and `--loop` command with its log line and exit status, and it waits for (1) before it goes live; (5) the scheduled
+their own: **the core, the PostgreSQL adapter and the Redis adapter are merged**
+(#60, #62, #66), **the command is in review** (`rag_ingestion/relay.py`, below),
+and it waits for (1) before it goes live; (5) the scheduled
 workflow that runs `--once`, and Redis and the relay in `compose.yaml`, each a
 separate pull request because they touch CI and deployment. The retrieval repository **may now be created**; it
 exists, empty, and needs its own toolchain scaffold first.
@@ -349,11 +349,19 @@ merged: **publish then mark each batch inside one locked transaction, with
 so far:** the domain value `OutboxRow`, the ports `Outbox` and `EventBroker`, the
 use case `RelayOutbox` (claim, publish with retries after 1, 2 and 4 seconds, then
 mark with the `Clock`'s instant; it never commits, the caller does) and
-`PostgresOutbox` (`FOR UPDATE SKIP LOCKED`, no migration). **In review:** the Redis
+`PostgresOutbox` (`FOR UPDATE SKIP LOCKED`, no migration) and the Redis
 adapter, `RedisEventBroker` (`XADD` with `MAXLEN ~ 100000`, an entry of two fields,
-`event_type` and `payload`, on the contracts' `STREAM_NAME`; 2 s connect and 5 s
-read timeouts; no client retries). **Not merged:** the command and the workflow. What stands between it and going live
-is the Upstash test and those pull requests. **Phase 5 (containers) is done** and so is the gate.
+`event_type` and `payload`, on the contracts' `STREAM_NAME` = `documents.events`;
+2 s connect and 5 s read timeouts; no client retries). **In review:** the command,
+`python -m rag_ingestion.relay --once | --loop` (`relay.py`): it owns commit and
+rollback per batch on a non-autocommit connection, logs one JSON line per run
+(`published`, `batches`, `unpublished`, `oldest_unpublished_age_seconds`,
+`duration_seconds`, `outcome`; a failure adds the exception's class and never its
+text), and exits 0 ok, 1 relay failed, 2 bad configuration, 3 alarm
+(`--alarm-after-minutes`, default 30, `--once` only). `REDIS_URL` (a `SecretStr`)
+and `RELAY_BATCH_SIZE` are settings; there is no stream-name setting. **Not
+built:** the scheduled workflow, Redis and the relay in `compose.yaml`, and the
+Upstash test. What stands between the relay and going live is those. **Phase 5 (containers) is done** and so is the gate.
 
 **Settled by the implementation:** `published_at` takes its instant from the
 `Clock` port (ADR 0009; ADR 0012 rejected a `DEFAULT now()`), and the use case owns
@@ -361,9 +369,8 @@ the unit of work while the caller owns commit and rollback. ADR 0028 now says so
 
 **Two points the ADRs still leave open, none decided here:**
 
-1. **Who sets the 30-minute alarm threshold:** ADR 0027 leaves the exact value to
-   the relay's own proposal, and the proposal says it belongs to the workflow pull
-   request.
+1. **The alarm threshold** is the command's `--alarm-after-minutes`, default 30
+   (Carlos, 2026-12-12); the workflow pull request may pass another value.
 2. **The `outbox` table is never trimmed.** ADR 0029 bounds the Redis stream only;
    rows in PostgreSQL, marked or not, accumulate. `docs/proposals/outbox-retention.md`
    (proposed, not decided) examines it.
@@ -422,9 +429,8 @@ failing `--once` run. **The measure now exists but is not exposed:** `Unpublishe
 never negative, `None` when nothing waits) and `PostgresEventBacklog`, **now
 served at `GET /outbox/backlog`** (always `200`, a measurement and not a health
 check, so Render's probe stays on `/openapi.json`). The relay's log line and its
-exit status do not exist yet. **Until a relay command runs nothing marks an event
-as sent, so on the deployed service the number only grows**, even though the core
-that would mark it is merged.
+exit status are in the command now (in review). **Until the command runs somewhere
+nothing marks an event as sent, so on the deployed service the number only grows.**
 
 **The transaction boundary is the caller's, everywhere.** No adapter commits.
 If a repository or publisher calls `commit()`, the invariant above is gone and

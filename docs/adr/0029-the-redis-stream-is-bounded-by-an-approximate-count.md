@@ -46,8 +46,10 @@ which decided the bound. The `XACK` behaviour was checked against a local Redis 
 
 ## Decision
 
-Every publish is an `XADD` with `MAXLEN ~ 100000` on the stream. The stream name is
-`rag:events` by default and can be changed through `RELAY_STREAM_NAME`.
+Every publish is an `XADD` with `MAXLEN ~ 100000` on the stream. The stream is
+the contract's, `rag_contracts.events.STREAM_NAME` (`documents.events`), which the
+Redis adapter uses and the relay does not override. *Corrected 2026-12-12: this
+record said `rag:events`, changeable through `RELAY_STREAM_NAME`; neither exists.*
 
 The count is approximate, because the `~` form is cheaper for Redis than an exact
 bound. Redis's documentation describes the approximate form as allowed to keep
