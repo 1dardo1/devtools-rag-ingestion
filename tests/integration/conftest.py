@@ -7,10 +7,14 @@ from alembic import command
 from alembic.config import Config
 from psycopg.rows import TupleRow
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.redis import RedisContainer
 
 # `postgres:16` rather than `postgres:latest`. A test suite whose result
 # depends on when it was run is not a test suite, and `latest` moves.
 _IMAGE = "postgres:16"
+
+# The same reasoning, for the relay's broker: a major version, not `latest`.
+_REDIS_IMAGE = "redis:7"
 
 _ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
@@ -24,6 +28,19 @@ def postgres_url() -> Iterator[str]:
     # psycopg 3 wants the URL without a SQLAlchemy driver suffix anyway.
     with PostgresContainer(_IMAGE, driver=None) as container:
         yield container.get_connection_url()
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    """A throwaway Redis, as a host-only URL: no user, no password, no TLS.
+
+    That is the shape this repository allows in code (`redis://localhost:6379/0`);
+    a hosted Redis' URL carries a credential and never appears here. ADR 0011.
+    """
+    with RedisContainer(_REDIS_IMAGE) as container:
+        host = container.get_container_host_ip()
+        port = container.get_exposed_port(6379)
+        yield f"redis://{host}:{port}/0"
 
 
 @pytest.fixture
