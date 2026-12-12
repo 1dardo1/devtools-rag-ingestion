@@ -114,7 +114,13 @@ def _drain(resources: RunResources, progress: _Progress, stop: threading.Event) 
         except BaseException:
             resources.rollback()
             raise
-        resources.commit()
+        try:
+            resources.commit()
+        except BaseException:
+            # A commit that raised leaves the transaction open; end it, so the
+            # connection is clean and the locks are released.
+            resources.rollback()
+            raise
         if report.published == 0:
             return
         progress.published += report.published
@@ -181,10 +187,14 @@ def run_cycle(
                 _drain(resources, progress, stop)
             except Exception as failure:
                 error = failure
-            try:
-                backlog = _measure(resources)
-            except Exception as failure:
-                error = error or failure
+            # Never after a failed batch: the connection's state is unknown, and
+            # ending a measurement means a commit, which nothing may attempt once
+            # a batch has failed. The failure's own line says why the run failed.
+            if error is None:
+                try:
+                    backlog = _measure(resources)
+                except Exception as failure:
+                    error = failure
     except Exception as failure:
         error = error or failure
 
@@ -303,7 +313,12 @@ def _load_settings() -> Settings | list[str]:
         )
     if settings.redis_url is None:
         return ["redis_url"]
-    if urlsplit(settings.redis_url.get_secret_value()).scheme not in _REDIS_SCHEMES:
+    try:
+        scheme = urlsplit(settings.redis_url.get_secret_value()).scheme
+    except ValueError:
+        # A malformed URL (an unclosed IPv6 bracket, say). Its text is not logged.
+        return ["redis_url"]
+    if scheme not in _REDIS_SCHEMES:
         return ["redis_url"]
     return settings
 

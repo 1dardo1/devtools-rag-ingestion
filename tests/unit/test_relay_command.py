@@ -68,6 +68,9 @@ class World:
         self.batch_size = batch_size
         self.opened = 0
         self.claims_nothing = False
+        self.commit_fails = False
+        self.rollback_fails = False
+        self.mark_fails = False
         self.fail_row: int | None = None
         self.stop: threading.Event | None = None
         self.stop_after_batches: int | None = None
@@ -78,6 +81,8 @@ class World:
         return [] if self.claims_nothing else self.waiting[:limit]
 
     def mark_published(self, outbox_ids: Sequence[int], published_at: datetime) -> None:
+        if self.mark_fails:
+            raise OSError
         self.calls.append("mark")
         self._marked = list(outbox_ids)
         self.waiting = [r for r in self.waiting if r.outbox_id not in outbox_ids]
@@ -101,9 +106,16 @@ class World:
 
         def commit() -> None:
             self.calls.append("commit")
+            if self.commit_fails:
+                raise OSError
             self._batches += 1
             if self.stop is not None and self._batches == self.stop_after_batches:
                 self.stop.set()
+
+        def rollback() -> None:
+            self.calls.append("rollback")
+            if self.rollback_fails:
+                raise OSError
 
         yield RunResources(
             relay=RelayOutbox(
@@ -115,7 +127,7 @@ class World:
             ),
             backlog=GetEventBacklog(backlog=self, clock=FixedClock()),
             commit=commit,
-            rollback=lambda: self.calls.append("rollback"),
+            rollback=rollback,
         )
 
 
@@ -193,9 +205,9 @@ class TestOneCycle:
         assert line["outbox_id"] == 1
         assert line["error_class"] == "RelayFailedError"
         assert line["cause_class"] == "EventBrokerError"
-        # The rows are still waiting, and the line says how long the oldest has.
-        assert line["unpublished"] == 3
-        assert line["oldest_unpublished_age_seconds"] == 3 * 60
+        # No measurement after a failed batch (see `test_nothing_is_committed...`).
+        assert line["unpublished"] is None
+        assert line["oldest_unpublished_age_seconds"] is None
 
     def test_batches_committed_before_a_failure_are_counted(
         self, caplog: pytest.LogCaptureFixture
@@ -249,6 +261,52 @@ class TestOneCycle:
         assert line["error_class"] == "OSError"
         assert line["unpublished"] is None
         assert "hunter2" not in json.dumps(_printable(line))
+
+
+class TestAFailureInTheTransactionsEnd:
+    def test_a_commit_that_raises_is_rolled_back(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        world = World(count=2)
+        world.commit_fails = True
+
+        assert _cycle(world) == EXIT_RELAY_FAILED
+
+        # claim, send and mark, then the failing commit, then the rollback.
+        assert world.calls == ["mark", "commit", "rollback"]
+        (line,) = _lines(caplog)
+        assert line["published"] == 0
+
+    def test_a_failure_marking_after_the_sends_rolls_back_and_never_commits(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        world = World(count=2)
+        world.mark_fails = True
+
+        assert _cycle(world) == EXIT_RELAY_FAILED
+
+        assert world.published == [1, 2]  # really sent, and so sent again next run
+        assert world.calls == ["rollback"]
+        (line,) = _lines(caplog)
+        assert line["error_class"] == "OSError"
+        assert line["published"] == 0
+
+    def test_nothing_is_committed_after_a_rollback_that_itself_failed(
+        self,
+    ) -> None:
+        world = World(count=1, failing=EventBrokerError("down"))
+        world.rollback_fails = True
+
+        assert _cycle(world) == EXIT_RELAY_FAILED
+
+        assert world.calls == ["rollback"]
+
+    def test_nothing_is_committed_after_a_failed_batch_at_all(self) -> None:
+        world = World(count=1, failing=EventBrokerError("down"))
+
+        assert _cycle(world) == EXIT_RELAY_FAILED
+
+        assert world.calls == ["rollback"]
 
 
 class TestTheAlarm:
@@ -446,6 +504,19 @@ class TestConfiguration:
         text = json.dumps([_printable(line) for line in _lines(caplog)])
         assert "many" not in text
         assert "hunter2" not in text
+
+    def test_a_url_that_cannot_be_parsed_is_a_configuration_error(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/ingestion")
+        monkeypatch.setenv("REDIS_URL", "redis://:x@[bad")
+
+        assert relay.main(["--once"], configure_logging=_no_logging) == (
+            EXIT_BAD_CONFIGURATION
+        )
+        (line,) = _lines(caplog)
+        assert line["outcome"] == "bad_configuration"
+        assert line["settings"] == ["redis_url"]
 
     def test_a_url_that_is_not_redis_is_refused_without_echoing_it(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture

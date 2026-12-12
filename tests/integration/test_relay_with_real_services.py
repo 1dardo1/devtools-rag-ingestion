@@ -7,7 +7,7 @@ a batch that fails leaves every one of its rows unpublished. ADR 0013, ADR 0028.
 
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -206,3 +206,61 @@ def test_a_failing_broker_leaves_every_row_unpublished(
     assert status == relay.EXIT_RELAY_FAILED
     assert client.xlen(STREAM_NAME) == 2
     assert _published_ats(migrated) == [None, None, None]
+
+
+def test_a_failure_marking_after_real_sends_leaves_every_row_unpublished(
+    migrated: Connection, postgres_url: str, client: redis.Redis
+) -> None:
+    """Both rows reach Redis, then marking fails: rolled back, never committed."""
+    _add_rows(migrated, 2)
+    events: list[str] = []
+
+    class FailingMark:
+        def __init__(self, real: PostgresOutbox) -> None:
+            self.real = real
+
+        def claim_unpublished(self, limit: int) -> Sequence[OutboxRow]:
+            return self.real.claim_unpublished(limit)
+
+        def mark_published(
+            self, outbox_ids: Sequence[int], published_at: datetime
+        ) -> None:
+            raise OSError
+
+    @contextmanager
+    def open_run() -> Iterator[relay.RunResources]:
+        connection = psycopg.connect(postgres_url, autocommit=False)
+        clock = SystemClock()
+
+        def commit() -> None:
+            events.append("commit")
+            connection.commit()
+
+        def rollback() -> None:
+            events.append("rollback")
+            connection.rollback()
+
+        try:
+            yield relay.RunResources(
+                relay=RelayOutbox(
+                    outbox=FailingMark(PostgresOutbox(connection)),
+                    broker=RedisEventBroker(client),
+                    clock=clock,
+                    sleep=lambda _: None,
+                    batch_size=10,
+                ),
+                backlog=GetEventBacklog(
+                    backlog=PostgresEventBacklog(connection), clock=clock
+                ),
+                commit=commit,
+                rollback=rollback,
+            )
+        finally:
+            connection.close()
+
+    status = relay.run_cycle(open_run, stop=threading.Event(), alarm_after_seconds=None)
+
+    assert status == relay.EXIT_RELAY_FAILED
+    assert events == ["rollback"]
+    assert client.xlen(STREAM_NAME) == 2
+    assert _published_ats(migrated) == [None, None]
