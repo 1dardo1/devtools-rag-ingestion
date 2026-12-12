@@ -6,7 +6,7 @@ it is that **a missing or malformed setting stops the process from starting**
 rather than surfacing as a failure on the first request that needed it.
 """
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +40,19 @@ class Settings(BaseSettings):
     `compose.yaml` actually runs, and says in prose what it no longer shows.
     """
     log_level: str = "INFO"
+
+    redis_url: SecretStr | None = None
+    """Where the relay sends events. **A secret**, so never logged or committed.
+
+    Optional because the API does not use it: only `python -m rag_ingestion.relay`
+    needs it, and refuses to start without it (exit status 2). A `SecretStr` so
+    that printing the settings, or a traceback holding them, shows asterisks. A
+    hosted Redis' URL carries its password; it belongs in the deployment's secret
+    store. ADR 0022, ADR 0027.
+    """
+
+    relay_batch_size: int = Field(default=100, ge=1)
+    """How many outbox rows one relay transaction claims. ADR 0028."""
 
     max_body_bytes: int = 7 * 1024 * 1024
     """The largest request body the service will read, in bytes on the wire.
