@@ -316,18 +316,22 @@ least 5 minutes, GitHub's schedule is not a promise and is disabled after 60 day
 without repository activity, and **if GitHub stops running the workflow nothing
 fails** — only the endpoint shows it.
 
-**Next, in order:** (1) **Carlos tests Upstash** — `XADD`, `XGROUP CREATE`,
-`XREADGROUP`, `XACK` on a free database — because the Redis choice stands or falls
-on whether its free plan persists data and counts stream commands normally, which
-nobody has verified; (2) ~~the `GET /outbox/backlog` endpoint~~ — built, in two pull requests;
-(3) ~~a proposal for the relay itself~~ — merged, with its decisions recorded as
-ADRs 0028 to 0030 (see below); (4) the relay's implementation, in pull requests of
-their own: **the core, the PostgreSQL adapter and the Redis adapter are merged**
-(#60, #62, #66), **the command is in review** (`rag_ingestion/relay.py`, below),
-and it waits for (1) before it goes live; (5) the scheduled
-workflow that runs `--once`, and Redis and the relay in `compose.yaml`, each a
-separate pull request because they touch CI and deployment. The retrieval repository **may now be created**; it
-exists, empty, and needs its own toolchain scaffold first.
+**Next, in order:** (1) **Carlos tests Upstash** (`docs/runbooks/upstash-stream-test.md`) --
+`XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK` on a free database -- because the Redis
+choice stands or falls on whether its free plan persists data and counts stream
+commands normally, which nobody has verified, and nothing may go live before it;
+(2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, and
+Redis and the relay in `compose.yaml`, each its own pull request because they touch CI
+and deployment; (3) two proposals written, **not approved**: the content route
+(`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
+decided) and the indexing-result consumer (`docs/proposals/indexing-result-consumer.md`,
+ingestion's side of contracts ADR 0011, mechanism decided, event shape not -- it waits on
+retrieval's Phase 8); (4) the outbox retention command (below), to be written up as an ADR
+first. **Done:** the `GET /outbox/backlog` endpoint, the relay proposal and ADRs 0028 to
+0030, and the relay's whole implementation up to the command: the core, the PostgreSQL
+adapter, the Redis adapter and the command are merged (#60, #62, #66, #67). The retrieval
+repository **may now be created**; it exists, empty, and needs its own toolchain scaffold
+first.
 
 **The scanner revisit ADR 0022 asked for has happened: deferred again.** The only
 credential is a PostgreSQL URL with a password, which the existing guard matches.
@@ -352,7 +356,7 @@ mark with the `Clock`'s instant; it never commits, the caller does) and
 `PostgresOutbox` (`FOR UPDATE SKIP LOCKED`, no migration) and the Redis
 adapter, `RedisEventBroker` (`XADD` with `MAXLEN ~ 100000`, an entry of two fields,
 `event_type` and `payload`, on the contracts' `STREAM_NAME` = `documents.events`;
-2 s connect and 5 s read timeouts; no client retries). **In review:** the command,
+2 s connect and 5 s read timeouts; no client retries). **Merged (#67):** the command,
 `python -m rag_ingestion.relay --once | --loop` (`relay.py`): it owns commit and
 rollback per batch on a non-autocommit connection, logs one JSON line per run
 (`published`, `batches`, `unpublished`, `oldest_unpublished_age_seconds`,
@@ -372,8 +376,11 @@ the unit of work while the caller owns commit and rollback. ADR 0028 now says so
 1. **The alarm threshold** is the command's `--alarm-after-minutes`, default 30
    (Carlos, 2026-12-12); the workflow pull request may pass another value.
 2. **The `outbox` table is never trimmed.** ADR 0029 bounds the Redis stream only;
-   rows in PostgreSQL, marked or not, accumulate. `docs/proposals/outbox-retention.md`
-   (proposed, not decided) examines it.
+   rows in PostgreSQL, marked or not, accumulate. **Carlos accepted in principle
+   (2026-12-12): delete published rows older than 30 days, with a separate command**
+   (`docs/proposals/outbox-retention.md`, its decisions 1 and 2). Nothing else in that
+   proposal is accepted (batch size, the port and use case, the log line, how and when
+   the command runs), and it is still to be written up as an ADR before any code.
 
 **`!cancelled()` belongs in `checks` and not in `image`.** In `checks` the steps
 are independent checks and one run should report every failure. In `image` they are
@@ -429,7 +436,7 @@ failing `--once` run. **The measure now exists but is not exposed:** `Unpublishe
 never negative, `None` when nothing waits) and `PostgresEventBacklog`, **now
 served at `GET /outbox/backlog`** (always `200`, a measurement and not a health
 check, so Render's probe stays on `/openapi.json`). The relay's log line and its
-exit status are in the command now (in review). **Until the command runs somewhere
+exit status are in the command now (merged, #67). **Until the command runs somewhere
 nothing marks an event as sent, so on the deployed service the number only grows.**
 
 **The transaction boundary is the caller's, everywhere.** No adapter commits.
