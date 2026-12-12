@@ -322,9 +322,9 @@ on whether its free plan persists data and counts stream commands normally, whic
 nobody has verified; (2) ~~the `GET /outbox/backlog` endpoint~~ — built, in two pull requests;
 (3) ~~a proposal for the relay itself~~ — merged, with its decisions recorded as
 ADRs 0028 to 0030 (see below); (4) the relay's implementation, in pull requests of
-their own: **the core and the PostgreSQL adapter are merged** (#60, #62), and what
-remains is the Redis adapter, the `--once` and `--loop` command with its log line
-and exit status, and it waits for (1) before it goes live; (5) the scheduled
+their own: **the core and the PostgreSQL adapter are merged** (#60, #62), **the
+Redis adapter is in review** (`infrastructure/redis/`), and what remains is the
+`--once` and `--loop` command with its log line and exit status, and it waits for (1) before it goes live; (5) the scheduled
 workflow that runs `--once`, and Redis and the relay in `compose.yaml`, each a
 separate pull request because they touch CI and deployment. The retrieval repository **may now be created**; it
 exists, empty, and needs its own toolchain scaffold first.
@@ -349,8 +349,10 @@ merged: **publish then mark each batch inside one locked transaction, with
 so far:** the domain value `OutboxRow`, the ports `Outbox` and `EventBroker`, the
 use case `RelayOutbox` (claim, publish with retries after 1, 2 and 4 seconds, then
 mark with the `Clock`'s instant; it never commits, the caller does) and
-`PostgresOutbox` (`FOR UPDATE SKIP LOCKED`, no migration). **Not merged:** the
-Redis adapter, the command and the workflow. What stands between it and going live
+`PostgresOutbox` (`FOR UPDATE SKIP LOCKED`, no migration). **In review:** the Redis
+adapter, `RedisEventBroker` (`XADD` with `MAXLEN ~ 100000`, an entry of two fields,
+`event_type` and `payload`, on the contracts' `STREAM_NAME`; 2 s connect and 5 s
+read timeouts; no client retries). **Not merged:** the command and the workflow. What stands between it and going live
 is the Upstash test and those pull requests. **Phase 5 (containers) is done** and so is the gate.
 
 **Settled by the implementation:** `published_at` takes its instant from the

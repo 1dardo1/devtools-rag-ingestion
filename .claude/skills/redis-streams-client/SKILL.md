@@ -11,12 +11,9 @@ port. Nothing in `domain/` or `application/` imports `redis`.
 
 ## Before writing the adapter
 
-- **`redis-py` is approved (ADR 0030) but not yet a dependency.** Add it in the
-  adapter's own pull request, adding only its lines to `uv.lock` and checking
-  with `uv sync --locked` (the relock trap in `CLAUDE.md`).
-- **Integration tests need a Redis container.** `pyproject.toml` installs only
-  `testcontainers[postgres]` and says the `redis` extra arrives with 4.3. Adding
-  that extra is a dependency change: name it in the proposal.
+- **`redis-py` is a dependency** (ADR 0030), and so is the `redis` extra of
+  `testcontainers`. Moving either means adding only the new lines to `uv.lock`
+  and checking with `uv sync --locked` (the relock trap in `CLAUDE.md`).
 - **The Upstash test in ADR 0027 is still the condition** for using Upstash at
   all. Until it has passed, the adapter is proved against a local Redis only.
 
@@ -32,7 +29,9 @@ port. Nothing in `domain/` or `application/` imports `redis`.
   upstream guidance suggests a connect timeout shorter than the read timeout
   (2 s and 5 s, for example). The values are the adapter's decision, and its
   pull request records them.
-- **No client-side retries.** Do not set `retry_on_timeout` or a `Retry` policy.
+- **No client-side retries.** Do not set `retry_on_timeout`, and pass
+  `retry=Retry(NoBackoff(), 0)` so the zero is explicit: redis-py 8 builds a
+  default `Retry` when given none (`connect()` in `infrastructure/redis/`).
   ADR 0028 owns retries (1, 2 and 4 seconds, then the run fails). A second retry
   layer multiplies the time the batch's row locks are held, and hides the
   failure ADR 0027's alarm relies on.
