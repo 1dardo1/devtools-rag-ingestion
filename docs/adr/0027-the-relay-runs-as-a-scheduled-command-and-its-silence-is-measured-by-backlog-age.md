@@ -1,7 +1,7 @@
 # 27. The relay runs as a scheduled command, and its silence is measured by backlog age
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-13
 
 ## Context
 
@@ -41,14 +41,31 @@ guarantee. The sources:
 - `https://flaviocopes.com/hosting-free-tiers/`
 - `https://community.render.com/t/web-worker-not-part-of-the-free-plan/24555`
 
-**Not verified, and this record's Redis choice depends on it.** Two things were
-not confirmed: whether Upstash's free plan **persists** data (a competitor
-comparison claims it does; Upstash's own page was not read for this), and whether
-stream commands count against the 500K monthly commands the same as other
-commands. Carlos is running a ten-minute test of `XADD`, `XGROUP CREATE`,
-`XREADGROUP` and `XACK` on a free Upstash database **before the relay is
-written**. If that test fails, the Redis choice below falls and the fallback
-applies. Whether GitHub emails the owner when a workflow fails depends on Carlos's
+**The Upstash test was run (corrected 2026-12-13).** This record first said that
+persistence and the counting of stream commands were not verified. Carlos ran the
+test of `docs/runbooks/upstash-stream-test.md` on a free database in AWS Frankfurt
+on 2026-12-12 and 2026-12-13, **through the console's command box, not through the
+Redis protocol over TLS**. Results:
+
+- **Passed:** sign-up with no card, `PING`, `XADD`, `XGROUP CREATE`, `XREADGROUP`,
+  `XPENDING`, `XACK` (pending 2, then 1, then 0; `XLEN` stays 2 after `XACK`),
+  trimming (`MAXLEN ~ 100` let the stream reach 200 before trimming to 100 or 101;
+  `MAXLEN 3` left exactly 3), and **persistence**: an entry written on
+  2026-12-12 was intact after reconnecting and about 23 hours later. Eviction is
+  off by default.
+- **Command counting is closed by documentation and a chart, not by the usage
+  card.** Upstash's billing page says one command is one billable request and
+  lists `AUTH`, `HELLO`, `RESET`, `PING`, `SELECT`, `QUIT`, `INFO`, `CONFIG` and
+  `COMMAND` as not billed; streams are not special. The console's "Top Commands
+  Usage" chart recorded all 256 commands sent, and exactly 20 more for 20 `XLEN`.
+  **The "Commands" card on the dashboard stayed at 100 (writes 100, reads 0)
+  against about 253 billable commands sent, and the cause is unknown.** Once the
+  relay runs, compare the chart's total with the relay's own count of commands and
+  record the result here.
+- **Not yet verified: the protocol.** The console box proves the server can do all
+  of the above, not that `redis-py` over `rediss://` can. See ADR 0030.
+
+Whether GitHub emails the owner when a workflow fails depends on Carlos's
 notification settings, and that was not checked.
 
 ## Options considered
@@ -79,8 +96,10 @@ notification settings, and that was not checked.
 
 ### Where Redis lives
 
-- **Upstash, free plan.** Chosen, **subject to the test above.** Its pricing page
-  says 500K commands a month, 256 MB and one free database per account, and its
+- **Upstash, free plan.** Chosen; the test above passed except for the protocol
+  check. Its pricing page says 500K commands a month, **250 MB** (the comparison
+  table on the same site says 256 MB; the pricing figure is the one used) and one
+  free database per account, and its
   command list includes `XADD`, `XREADGROUP`, `XACK` and `XGROUP`. A batch relay
   fits that budget. A relay polling every second would use about 2.6 million
   commands a month, five times the allowance, which is the reason the schedule is
@@ -114,7 +133,7 @@ nothing.
 
 ### Redis is Upstash's free plan
 
-Redis Cloud's free plan is the fallback if the test fails. Neither goes into
+Redis Cloud's free plan is the fallback if the protocol check fails. Neither goes into
 `render.yaml`, because the relay is not a Render service.
 
 ### The silence is measured in three parts
@@ -168,10 +187,16 @@ above the 5-minute cadence plus GitHub's delays, or ordinary lateness would fail
 runs. A real outage is therefore noticed at least half an hour late, and a delay
 longer than the threshold is a false alarm.
 
-**Negative: the broker rests on an unverified claim.** Persistence and the stream
-command accounting on Upstash's free plan were not confirmed from Upstash's own
-pages. The ten-minute test decides it, and a failed test reopens the choice and
-sends it to the fallback, whose 30 MB is much smaller.
+**Negative: the free plan has costs the test found (2026-12-13).** There is **no
+replication** on the free tier: one instance with disk persistence, so a lost
+instance is a lost stream. **Free databases that receive no requests are deleted
+after about 30 days**, with an email warning at 15 days and another 7 days later,
+and a restorable copy is kept. An idle relay run sends no Redis command, so if
+nothing is ingested for 30 days the database goes with any events not yet read.
+Accepted as a known cost with no mitigation now; the 15-day email is the only
+alarm. The usage card disagrees with the chart (above), and the budget margin
+is estimated, not measured, at 17 to 26 thousand of the 500 thousand commands a
+month. The fallback's 30 MB is much smaller.
 
 **Negative: a second place for secrets.** Neon and Upstash credentials now sit in
 a GitHub Environment as well as in their providers' consoles and the developer's

@@ -316,11 +316,7 @@ least 5 minutes, GitHub's schedule is not a promise and is disabled after 60 day
 without repository activity, and **if GitHub stops running the workflow nothing
 fails** — only the endpoint shows it.
 
-**Next, in order:** (1) **Carlos tests Upstash** (`docs/runbooks/upstash-stream-test.md`) --
-`XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK` on a free database -- because the Redis
-choice stands or falls on whether its free plan persists data and counts stream
-commands normally, which nobody has verified, and nothing may go live before it;
-(2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, and
+**Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **One check is left for Carlos**: the relay's own client over `rediss://`, because the test ran in the console's command box, not through the protocol. ADR 0030 is not final until it passes; (2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, and
 Redis and the relay in `compose.yaml`, each its own pull request because they touch CI
 and deployment; (3) two proposals written, **not approved**: the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is

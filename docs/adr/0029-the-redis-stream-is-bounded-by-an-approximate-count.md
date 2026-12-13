@@ -1,7 +1,7 @@
 # 29. The Redis stream is bounded by an approximate count of 100000 messages
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-26
+- **Last revised:** 2026-12-13
 
 ## Context
 
@@ -12,10 +12,13 @@ does not help: `XACK` does not delete a message. That was checked against a loca
 Redis on 2026-11-26. A stream therefore only grows, and something has to bound it.
 
 The bound is needed because of the broker's free plan. ADR 0027 records Upstash's
-figures as 256 MB and 500K commands a month, from Upstash's pricing page. Those
-figures were not verified by the Upstash test that ADR 0027 requires, so this
-record **depends on that test**, as does the question of whether stream commands
-count against the monthly allowance in the usual way.
+figures as 256 MB and 500K commands a month, from Upstash's pricing page. **The
+test of 2026-12-12 read the limits literally (corrected 2026-12-13): the pricing
+page says 250 MB and the comparison table says 256 MB, so 250 MB is used here.**
+The limit itself was not exercised. Stream commands count as ordinary commands
+according to Upstash's billing page (see ADR 0027 for the usage card that
+disagrees). The count of 100000 is kept: the trimming behaviour it relies on was
+observed on Upstash itself.
 
 The per-event size of 1 KB is an estimate, not a measurement. It is the basis of the
 number 100000, which comes to about 100 MB at that estimate.
@@ -72,8 +75,11 @@ the rule of ADR 0001. The likely correction is either to replace the count with 
 bound by age, `MINID`, or to size the count from the outage the retrieval service
 states. Either way, this record is a provisional decision, and it says so.
 
-**Negative: the figure rests on two unverified numbers.** The 100000 comes from a
-1 KB estimate, and the bound is safe only while the plan's 256 MB limit holds. If the
+**Negative: the figure rests on two numbers that are still estimates.** The 100000
+comes from a 1 KB estimate, and the bound is safe only while the plan's 250 MB
+limit holds. The outbox payload was measured at about 410 bytes of JSON, but the
+size of a stream entry on Upstash was not measured, so the 100 MB figure stands
+as an estimate. If the
 real payload is larger, the stream can reach the plan's limit before the count does,
 and `XADD` fails. If the fallback broker is needed, 100000 events at the estimate do
 not fit its 30 MB, so the count must be recomputed before the switch.
