@@ -318,7 +318,8 @@ fails** — only the endpoint shows it.
 
 **Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **One check is left for Carlos**: the relay's own client over `rediss://`, because the test ran in the console's command box, not through the protocol. ADR 0030 is not final until it passes; (2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, and
 Redis and the relay in `compose.yaml`, each its own pull request because they touch CI
-and deployment; (3) two proposals written, **not approved**: the content route
+and deployment; **both are written as proposals, not approved**
+(`docs/proposals/relay-workflow.md` and `docs/proposals/compose-relay.md`); (3) two proposals written, **not approved**: the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
 decided) and the indexing-result consumer (`docs/proposals/indexing-result-consumer.md`,
 ingestion's side of contracts ADR 0011, mechanism decided, event shape not -- it waits on
