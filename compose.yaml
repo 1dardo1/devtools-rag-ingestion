@@ -10,12 +10,14 @@
 # 7.2 puts the service on the internet, and nothing here is a template for it.
 # The clearest signal of that is the database authentication below.
 #
-# **Three of the four services `ROADMAP.md` 5.2 names are here, and the relay is
-# not.** It does not exist — 4.3 is blocked on Phase 3 of the contracts
-# repository and on the silence-legibility decision ADR 0016 split out — and
-# Redis is not here either, because a Redis nothing reads from would pass its
-# health check while making the outbox look drained. That half of 5.2 arrives
-# with 4.3, in the change that can actually test it.
+# **All four services `ROADMAP.md` 5.2 names are here: `app`, `postgres`, `redis`
+# and `relay`**, plus a one-shot `migrate`. Redis arrives together with the relay
+# because a Redis nothing reads from would pass its health check while making the
+# outbox look drained (ADR 0021), so CI asserts the consequence — an entry on the
+# stream and nothing left unpublished — and not that either container is healthy.
+# Redis has no password and is bound to the loopback address, as PostgreSQL is.
+# The production relay is a scheduled `--once` command against a hosted Redis
+# (ADR 0027), and nothing here is a template for it.
 
 services:
   postgres:
@@ -122,5 +124,53 @@ services:
       postgres:
         condition: service_healthy
 
+  redis:
+    # Pinned to the tag the integration tests start (`tests/integration/conftest.py`),
+    # so the stack and the tests are one Redis, and `latest` cannot move under them.
+    image: redis:7
+    ports:
+      # Loopback only, for PostgreSQL's reason: a bare `6379:6379` publishes a
+      # password-less server to every interface. Published at all so a developer
+      # can run `redis-cli XLEN documents.events` from the host.
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      # Says only that Redis answers PING, which is what `relay` needs before it
+      # starts. It proves nothing about the pipeline; the CI job asserts that.
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    volumes:
+      # The image's default snapshot under `/data`, kept across a restart as
+      # `postgres-data` keeps the database. Weaker than a hosted Redis's
+      # persistence and not meant to model it.
+      - redis-data:/data
+
+  relay:
+    # The same image as `app` and `migrate`, so the code that writes the outbox
+    # and the code that drains it are one commit. The compose `command` overrides
+    # the image's uvicorn `CMD`; the image itself is untouched (ADR 0019).
+    build: .
+    command: ["python", "-m", "rag_ingestion.relay", "--loop"]
+    environment:
+      DATABASE_URL: postgresql://postgres@postgres:5432/ingestion
+      # No user and no credentials at all: the local Redis has neither (see above).
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    depends_on:
+      migrate:
+        # The relay reads `outbox`, which does not exist until migrate has run.
+        # It does not wait for `app`: the two share no lifecycle.
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    # `--loop` logs a failed run and carries on, so a restart is for a process that
+    # died, not for a Redis blip. A relay that exits at start (bad configuration
+    # exits 2) will restart repeatedly; `docker compose logs relay` says which
+    # setting. There is deliberately no health check: it has no port, and "the
+    # process exists" is the false comfort ADR 0021 warns about.
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  redis-data:

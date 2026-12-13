@@ -200,6 +200,54 @@ jobs:
             --data "{\"content\": \"$content\", \"metadata\": {\"source_library\": \"fastapi\", \"doc_type\": \"tutorial\"}}" \
             "http://127.0.0.1:8000/collections/$collection/documents"
 
+      # The relay is asserted by its consequence, not by `docker compose ps` and not
+      # by `--wait`, which treats a service with no health check as ready when it
+      # is merely running — and a `--loop` relay that fails every run still runs.
+      # `/outbox/backlog` is the service's own report that nothing is left
+      # unpublished; the stream is then read to prove the events arrived and are
+      # the right shape. Polled rather than slept on: the relay's interval is 30 s,
+      # so the deadline is a few multiples of it. ADR 0021.
+      - name: Wait for the relay to publish the document
+        run: |
+          for _ in $(seq 1 120); do
+            backlog=$(curl --silent --fail --show-error http://127.0.0.1:8000/outbox/backlog)
+            if [ "$(printf '%s' "$backlog" | python3 -c 'import json,sys; print(json.load(sys.stdin)["unpublished"])')" = "0" ]; then
+              echo "the outbox is drained: $backlog"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "the outbox never drained; the backlog and the relay's logs follow" >&2
+          echo "$backlog" >&2
+          docker compose logs relay >&2
+          exit 1
+
+      - name: Check the entry on the stream
+        run: |
+          # The stream's name is the contract's, read from the package the relay
+          # runs, rather than copied into the workflow.
+          stream=$(docker compose exec -T relay python -c 'from rag_contracts.events import STREAM_NAME; print(STREAM_NAME)')
+          length=$(docker compose exec -T redis redis-cli XLEN "$stream" | tr -d '\r')
+          echo "$stream holds $length entries"
+          if [ "$length" -lt 1 ]; then
+            echo "the outbox drained but the stream is empty" >&2
+            docker compose logs relay >&2
+            exit 1
+          fi
+          # Shape, not just existence: two fields, `event_type` and `payload`.
+          entry=$(docker compose exec -T redis redis-cli --json XRANGE "$stream" - + COUNT 1)
+          echo "$entry"
+          printf '%s' "$entry" | python3 -c '
+          import json, sys
+          entries = json.load(sys.stdin)
+          fields = entries[0][1]
+          pairs = dict(zip(fields[::2], fields[1::2]))
+          assert set(pairs) == {"event_type", "payload"}, sorted(pairs)
+          assert pairs["event_type"] == "DocumentIngested", pairs["event_type"]
+          assert json.loads(pairs["payload"]), "empty payload"
+          print("the entry has the shape the contract names")
+          '
+
       - name: Show what the stack said
         if: ${{ always() }}
         run: docker compose logs || echo "no stack to show logs for"

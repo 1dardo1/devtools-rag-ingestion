@@ -1,7 +1,7 @@
 # 21. The compose stack
 
 - **Status:** Accepted
-- **Last revised:** 2026-09-13
+- **Last revised:** 2026-12-13
 
 ## Context
 
@@ -11,9 +11,10 @@ when "`docker compose up` works from a clean machine".
 Two things about that sentence had to be dealt with before a file could be
 written.
 
-**The relay does not exist.** 4.3 is blocked twice over — on Phase 3 in
-`devtools-rag-contracts` and on the silence-legibility decision ADR 0016 split
-out — so a quarter of the enumeration names a service nobody has written.
+**The relay did not exist when this was written.** 4.3 was blocked, so a quarter of
+the enumeration named a service nobody had written. It exists now (ADRs 0027 to
+0030) and `redis` and `relay` are in the file; see "Redis and the relay" below.
+The reasoning that follows is kept because it is why they arrive together.
 
 **And "works from a clean machine" requires a schema**, which ADR 0019
 deliberately refused to create at container start. That ADR said the step would
@@ -60,9 +61,9 @@ find a home in 5.2 and 7.2; this is 5.2 paying that debt.
   configuration, and it goes stale without anybody noticing, because nothing
   executes it.
 
-**So 5.2 is split, the way the logging item was.** The Redis-and-relay half
-travels with 4.3, in the change that can actually exercise it. `ROADMAP.md` and
-`docs/BUILD-PLAN.md` say so rather than leaving the enumeration looking unmet.
+**So 5.2 was split, the way the logging item was, and the split is now closed.**
+The Redis-and-relay half travelled with 4.3 and arrived in the change that could
+exercise it (below).
 
 ### Database credentials
 
@@ -123,6 +124,38 @@ down with `--volumes`. The post is deliberately more than a liveness probe: it i
 the request that fails with a missing table if `migrate` did not actually run,
 which is the one thing this file adds.
 
+## Redis and the relay
+
+Added once the relay existed (`docs/proposals/compose-relay.md`, accepted
+2026-12-13). The rule above held: they arrive together, and CI asserts the
+consequence rather than the containers.
+
+- **`redis: redis:7`**, the tag the integration tests start, with a `redis-cli ping`
+  health check, the port bound to `127.0.0.1`, and a `redis-data` volume so a
+  restart keeps the stream as `postgres-data` keeps the database. **No password**,
+  for PostgreSQL's reason: the relay's URL is `redis://redis:6379/0`, with no user
+  and no password, so the ADR 0022 guard has nothing to match and gets no allowance.
+- **`relay`**: the same image, `python -m rag_ingestion.relay --loop` at the
+  command's default interval of 30 seconds, waiting for `migrate` to complete and
+  `redis` to be healthy, `restart: unless-stopped`, and no health check of its own.
+- **CI's `compose` job** waits until `GET /outbox/backlog` reports `unpublished` 0,
+  then reads `XLEN` of the contract's `STREAM_NAME` and checks the first entry has
+  exactly the fields `event_type` and `payload`, with `event_type` equal to
+  `DocumentIngested`. `--wait` cannot prove the relay works: it treats a service
+  without a health check as ready when running, and a `--loop` relay that fails
+  every run still runs.
+- **Rejected: `redis:latest`; a password in the file (ADR 0022); a `.env` for it
+  (`docker compose up` alone would fail); no volume (a fresh stream beside rows
+  already marked published is a state no deployment is in); asserting only that
+  `docker compose ps` shows `relay` running; a separate CI job (it would start the
+  stack twice).**
+- **Negative:** the stack does not exercise `rediss://` or a Redis password, so a
+  green job says the relay works against a Redis and not against Upstash (ADR
+  0030's open check); `restart: unless-stopped` can mask a relay that exits at
+  start until someone reads its logs; `6379` can collide with a Redis already on
+  the machine; and nothing in the stack turns a stuck loop red, since `--loop`
+  never alarms.
+
 ## Consequences
 
 **`docker compose up` is now the whole of what a developer needs**, and CI asserts
@@ -154,7 +187,7 @@ when the schema changed, which is worse.
 the service on the internet and will need its own answers for credentials,
 migrations and TLS. The header says so; a reader in a hurry may not get that far.
 
-**5.2 is half done by necessity, and the half that is missing is named.** Redis
-and the relay arrive with 4.3. Recording that in `ROADMAP.md` rather than leaving
-a four-service enumeration silently unmet is the same move ADR 0016 made when it
+**5.2 was half done by necessity and is whole now.** Redis and the relay arrived
+with the relay (see above). Recording the split in `ROADMAP.md` rather than leaving
+a four-service enumeration silently unmet was the same move ADR 0016 made when it
 split the logging item.

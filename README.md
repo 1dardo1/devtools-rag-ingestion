@@ -102,8 +102,8 @@ person or a probe tells a relay that has stopped from one with nothing to do: a
 stopped relay shows as that number only growing. It always answers `200`, however
 large the number, because it is a measurement and the judgement belongs to whoever
 reads it. It reads the database, so it is deliberately not a health check.
-**Until the relay exists nothing marks an event as sent, so on the deployed service
-this number only grows.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
+**Until the relay runs against the deployed service nothing marks an event as sent
+there, so on it this number only grows.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 
 `library_version` and `source_url` are optional; `source_library` and `doc_type`
 are not. Every refusal answers with the same shape, `{"code", "detail"}`, because
@@ -140,9 +140,10 @@ One command, on a machine with Docker and nothing else:
 docker compose up --wait
 ```
 
-That starts PostgreSQL, runs `alembic upgrade head` **once** in its own
-throwaway container, and only then starts the service — so a clean machine really
-does work in one step. Then:
+That starts PostgreSQL and Redis, runs `alembic upgrade head` **once** in its own
+throwaway container, and then starts the service and the relay
+(`python -m rag_ingestion.relay --loop`, every 30 seconds) — so a clean machine
+really does work in one step. Then:
 
 ```bash
 curl -X POST http://localhost:8000/collections \
@@ -150,15 +151,17 @@ curl -X POST http://localhost:8000/collections \
 docker compose down --volumes
 ```
 
-**Two things are deliberately absent.** There is no Redis and no relay, because
-the relay is not written yet — and a Redis nothing reads from would pass its
-health check while making the outbox look drained, which is worse than its
-absence. **So a document posted to this stack lands in `documents` and in
-`outbox`, and nothing takes it out of `outbox`.** That is the true state of the
-system, not a bug in the compose file.
-[ADR 0021](docs/adr/0021-the-compose-stack.md).
+A document posted to this stack lands in `documents` and in `outbox`, and within
+about 30 seconds the relay publishes it to the `documents.events` stream and marks
+the row. Watch it with `curl http://localhost:8000/outbox/backlog` and
+`docker compose exec redis redis-cli XLEN documents.events`. **CI asserts that
+outcome, not that the containers are healthy**, because a Redis nothing reads from
+passes its health check while making the outbox look drained. This stack is not the
+deployment: production runs the relay as a scheduled `--once` command against a
+hosted Redis, and the stack does not exercise that Redis's TLS or password.
+[ADR 0021](docs/adr/0021-the-compose-stack.md), [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 
-PostgreSQL runs with trust authentication and both ports are bound to
+PostgreSQL and Redis run without a password and their ports are bound to
 `127.0.0.1`. That is correct for a laptop and indefensible anywhere else; it
 exists so that no password has to live in this repository. See
 [`.env.example`](.env.example) for every setting a real deployment supplies, and
@@ -254,11 +257,10 @@ work the roadmap did not name.
 
 Honest about the shape of the thing rather than the plan for it:
 
-- **The relay does not exist.** Nothing drains the outbox, so documents are
-  recorded and announced-to-nobody. It is blocked on the event schemas in the
-  contracts repository, and on one local decision: a relay that has stopped and a
-  relay with nothing to do both write nothing, so its silence is not yet legible.
-  [ADR 0016](docs/adr/0016-structured-logging-on-the-standard-library.md).
+- **The relay runs nowhere in production.** It exists and the compose stack runs
+  it, but the scheduled workflow that would run it against the hosted Redis is
+  not built, so on the deployed service nothing drains the outbox yet.
+  [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 - **There is no public deployment yet**, which is the one thing this repository
   owes before the retrieval service is started.
 - **There is no health endpoint.** The compose health check probes
