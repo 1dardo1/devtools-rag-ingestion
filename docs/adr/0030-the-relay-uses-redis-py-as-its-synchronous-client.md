@@ -1,7 +1,7 @@
 # 30. The relay uses redis-py, the synchronous client, to talk to Redis
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-26
+- **Last revised:** 2026-12-13
 
 ## Context
 
@@ -9,9 +9,13 @@ ADR 0027 chose Upstash's free plan for Redis, with Redis Cloud's free plan as th
 fallback. Upstash offers both the Redis protocol and a REST API. Which of the two
 the relay speaks is the question this record answers.
 
-**This record depends on the Upstash test in ADR 0027.** The test has not been run.
-It checks whether the free plan persists data and serves `XADD`, `XGROUP CREATE`,
-`XREADGROUP` and `XACK` over the Redis protocol. If Upstash cannot serve the Redis
+**This record depends on the Upstash test in ADR 0027, which was run on
+2026-12-12 and 2026-12-13 (corrected 2026-12-13).** The free plan persists data and
+serves `XADD`, `XGROUP CREATE`, `XREADGROUP` and `XACK`, but the test ran in the
+console's command box, **not through `redis-py` over `rediss://`**, so the protocol
+itself is **not yet verified**. A script that uses the relay's own client (`connect`
+in `infrastructure/redis/event_broker.py`) against a free database is the check, and
+this record is not final until it has been run. If Upstash cannot serve the Redis
 protocol on the free plan, the REST path becomes the decision, and this record is
 corrected in place. The chosen client is a dependency of the relay's adapter, not of
 its logic, so that correction touches the adapter and not the relay.
@@ -50,8 +54,9 @@ package to keep up to date, and on its maintainers for security fixes. The cost 
 named here, and is accepted in exchange for not maintaining a protocol
 implementation.
 
-**Negative: the choice is conditional on an untested broker.** Until the Upstash
-test passes, this record rests on an assumption. If the test fails, the record is
+**Negative: the choice is conditional on one check not yet run.** Until the
+protocol check passes, this record rests on an assumption about the transport; the
+broker's behaviour is verified. If the test fails, the record is
 corrected in place to the REST path or to the fallback broker, and the adapter
 changes with it. The port does not.
 
