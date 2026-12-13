@@ -1,8 +1,18 @@
 # Proposal: Redis and the relay in the compose stack
 
-- **Status:** Proposed. **Not approved.** It changes `compose.yaml` and CI, and adds
-  a service that holds a connection string, so `COLLABORATION.md` section 4
-  requires Carlos's approval of every decision below.
+- **Status:** Accepted, 2026-12-13. It changes `compose.yaml` and CI, and adds a
+  service that holds a connection string, so `COLLABORATION.md` section 4 required
+  Carlos's approval. His answers to the questions below:
+  1. image `redis:7`;
+  2. relay restart policy `unless-stopped`;
+  3. interval left at the command's default of 30 seconds, no override in compose;
+  4. the assertion is `GET /outbox/backlog` showing `unpublished` 0, plus
+     `XLEN documents.events` and a check of the entry's shape (`event_type` and
+     `payload`), asserting the outcome and not container health;
+  5. Redis has a `redis-data` volume;
+  6. one pull request: `compose.yaml`, the CI job, the README and the correction in
+     place of ADR 0021 (revised 2026-12-13);
+  7. independent of the scheduled workflow, as proposed.
 - **Scope:** two new services in `compose.yaml` (`redis` and `relay`), the new
   assertions in the CI job `compose`, and the README and ADR text that describe
   the stack. It is the half of `ROADMAP.md` 5.2 that ADR 0021 left out "until the

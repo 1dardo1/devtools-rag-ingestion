@@ -76,14 +76,13 @@ piece of engineering in this service.
 | 5.1 | Multi-stage `Dockerfile` | Image builds |
 | 5.2 | `docker compose`: app, relay, Postgres, Redis | `docker compose up` works from a clean machine |
 
-> **5.2 is half done, and the half that is missing is named.** `compose.yaml` runs
-> `app`, `postgres` and a one-shot `migrate`; CI asserts that `docker compose up`
-> works on a machine that has never seen this repository, and that a document can
-> be posted through the stack. **Redis and the relay are not there**, because the
-> relay has no code yet — 4.3 is decided (ADRs 0027 to 0030) but not built — and a
-> Redis nothing reads from would pass its health check while making the outbox look
-> drained. That half arrives with
-> 4.3, in the change that can exercise it. See ADR 0021.
+> **5.2 is done.** `compose.yaml` runs `app`, `postgres`, `redis`, a one-shot
+> `migrate` and the `relay` in `--loop` mode; CI asserts that `docker compose up`
+> works on a machine that has never seen this repository, that a document posted
+> through the stack is published to the `documents.events` stream and leaves nothing
+> unpublished, and that the entry has the contract's shape. Redis and the relay
+> arrived together because a Redis nothing reads from would pass its health check
+> while making the outbox look drained. See ADR 0021.
 
 ## Phase 6 — Quality
 

@@ -204,9 +204,10 @@ Done so far:
   `migrate` that `app` waits on via `service_completed_successfully`. **That does
   not contradict ADR 0019:** it refused to migrate from the *image's* `CMD` because
   N replicas race and a failed migration becomes a crashloop; Compose starts
-  exactly one migrator, to completion, so neither objection reaches it. No Redis
-  and no relay — 4.3 is blocked, and a Redis nothing reads from passes its health
-  check while making the outbox look drained. `POSTGRES_HOST_AUTH_METHOD=trust`
+  exactly one migrator, to completion, so neither objection reaches it. `redis` and
+  the `relay` (`--loop`) were added once the relay existed (2026-12-13), together,
+  because a Redis nothing reads from passes its health check while making the
+  outbox look drained; CI asserts the backlog is 0 and the stream entry's shape. `POSTGRES_HOST_AUTH_METHOD=trust`
   with the ports bound to `127.0.0.1`: no secret in the repository because there is
   no secret. A third CI job asserts `docker compose up --wait` and then posts a
   document through the stack, which is what proves `migrate` ran. ADR 0021.
@@ -316,10 +317,8 @@ least 5 minutes, GitHub's schedule is not a promise and is disabled after 60 day
 without repository activity, and **if GitHub stops running the workflow nothing
 fails** — only the endpoint shows it.
 
-**Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **One check is left for Carlos**: the relay's own client over `rediss://`, because the test ran in the console's command box, not through the protocol. ADR 0030 is not final until it passes; (2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, and
-Redis and the relay in `compose.yaml`, each its own pull request because they touch CI
-and deployment; **both are written as proposals, not approved**
-(`docs/proposals/relay-workflow.md` and `docs/proposals/compose-relay.md`); (3) two proposals written, **not approved**: the content route
+**Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **One check is left for Carlos**: the relay's own client over `rediss://`, because the test ran in the console's command box, not through the protocol. ADR 0030 is not final until it passes; (2) the **scheduled workflow** that runs the relay's `--once` every 5 minutes, its own pull request because it touches CI and deployment; **written as a proposal, not approved**
+(`docs/proposals/relay-workflow.md`). **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) two proposals written, **not approved**: the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
 decided) and the indexing-result consumer (`docs/proposals/indexing-result-consumer.md`,
 ingestion's side of contracts ADR 0011, mechanism decided, event shape not -- it waits on
@@ -361,8 +360,9 @@ rollback per batch on a non-autocommit connection, logs one JSON line per run
 text), and exits 0 ok, 1 relay failed, 2 bad configuration, 3 alarm
 (`--alarm-after-minutes`, default 30, `--once` only). `REDIS_URL` (a `SecretStr`)
 and `RELAY_BATCH_SIZE` are settings; there is no stream-name setting. **Not
-built:** the scheduled workflow, Redis and the relay in `compose.yaml`, and the
-Upstash test. What stands between the relay and going live is those. **Phase 5 (containers) is done** and so is the gate.
+built:** the scheduled workflow, and the Upstash protocol check. Redis and the relay
+are in `compose.yaml` (ADR 0021), which CI proves. What stands between the relay and
+going live is the first two. **Phase 5 (containers) is done** and so is the gate.
 
 **Settled by the implementation:** `published_at` takes its instant from the
 `Clock` port (ADR 0009; ADR 0012 rejected a `DEFAULT now()`), and the use case owns
