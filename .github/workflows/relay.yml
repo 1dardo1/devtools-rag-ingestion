@@ -1,0 +1,79 @@
+# Run the relay once: drain the outbox into the Redis stream. ADR 0027.
+#
+# Started by hand from the Actions tab and by nothing else, for now. The schedule
+# (every 5 minutes, `3-58/5 * * * *`) is deliberately absent: it arrives in a second
+# pull request, after the dry run of `docs/runbooks/relay-workflow.md` has passed and
+# the protocol check of ADR 0030 has been made. A scheduled run that fails five
+# minutes after merge would repeat itself every five minutes until somebody read it.
+#
+# The command decides whether the run is green. Its exit status is the alert:
+#   0  the outbox was drained, or the run was asked to stop between batches
+#   1  a batch could not be sent or committed (the batch rolled back)
+#   2  a setting is missing or unusable
+#   3  events were sent, but the oldest one still waiting is older than the threshold
+# Nothing here rewrites those codes, so a red run is exactly what the table says.
+name: Relay
+
+on:
+  workflow_dispatch:
+
+# The job reads the repository and nothing else. Its two credentials come from the
+# `relay` environment, not from this token.
+permissions:
+  contents: read
+
+# Never two at once, and never cancel one halfway. A run killed mid-batch discards a
+# transaction that was about to commit and sends its rows again. GitHub keeps at most
+# one waiting run, which is what is wanted: a queue of stale runs adds nothing.
+concurrency:
+  group: relay
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    name: Run the relay once
+    runs-on: ubuntu-latest
+    # A normal run lasts seconds. Twice the future cadence, so a stuck connection
+    # cannot hold the group past two slots. A guess until `duration_seconds` says
+    # otherwise. A cancelled run commits nothing and the next one resends the rows.
+    timeout-minutes: 10
+    # Holds `DATABASE_URL` and `REDIS_URL`, so no other workflow can read them. Its
+    # "deployment branches" rule, set in the GitHub interface, restricts it to
+    # `main`: the second lock on the same door as the first step below.
+    environment: relay
+
+    steps:
+      # `workflow_dispatch` offers every branch in a dropdown. Running from one that
+      # is not `main` would run unmerged code against the production database, so
+      # refuse it loudly rather than skipping the job, which would look like success.
+      - name: Refuse anything but main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "the relay runs from main only, not from ${GITHUB_REF}" >&2
+          exit 1
+
+      # Pinned to the same commits `ci.yml` and `migrate.yml` pin (ADR 0008). No
+      # credentials left behind in `.git`: nothing after this pushes.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.10"
+
+      # The runtime set only, exactly what `uv.lock` says. Python 3.14 comes from
+      # `.python-version` and the contracts package from its pinned Git tag.
+      - name: Install the locked runtime dependencies
+        run: uv sync --locked --no-dev
+
+      # The two credentials are given to this step only, not to the whole job. The
+      # threshold is passed even though it is the command's default, so that a reader
+      # sees it here and a change of default cannot silently change the alert.
+      - name: Run the relay once
+        run: uv run --no-sync python -m rag_ingestion.relay --once --alarm-after-minutes 30
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}

@@ -1,14 +1,38 @@
 # Proposal: the scheduled workflow that runs the relay
 
-- **Status:** Proposed. **Not approved.** It touches CI and deployment configuration
-  and the environment's secrets, so `COLLABORATION.md` section 4 requires Carlos's
-  approval of every decision below.
+- **Status:** Accepted (Carlos, 2026-12-13), with the answers recorded in "Decisions
+  taken" below. The workflow is added by the first of two pull requests, with
+  `workflow_dispatch` only and no `schedule:` block. The second pull request, later,
+  adds the schedule.
 - **Scope:** one new file, `.github/workflows/relay.yml`, which runs
   `python -m rag_ingestion.relay --once` every 5 minutes (ADR 0027), plus the
   GitHub Environment that holds its two secrets. It builds on ADR 0027, ADR 0028
   and ADR 0030, and on the command merged in #67, and does not revisit them.
 - **Nothing here is code, and no workflow file exists yet.** Once approved, this
   becomes one pull request that adds the workflow and nothing else.
+
+## Decisions taken (2026-12-13)
+
+Carlos's answers to the questions at the end, in order:
+
+1. **Environment:** a new `relay` Environment, holding `DATABASE_URL` and `REDIS_URL`.
+   Carlos creates it and the secrets in GitHub's interface. Not `production`.
+2. **Cadence:** `3-58/5 * * * *`, to be used by the second pull request. This file's
+   `*/5` examples are superseded.
+3. **Database role:** the owner's `DATABASE_URL` for now. A narrower role stays a
+   known cost, recorded in ADR 0027.
+4. **Timeout:** 10 minutes.
+5. **Neon's compute allowance:** **open.** Carlos checks it before the schedule is
+   enabled; nothing assumes the free plan tolerates a connection every 5 minutes.
+6. **Activation:** two pull requests. This one adds the workflow without a schedule.
+   The second adds the schedule after Carlos has run it by hand once, after the
+   protocol check of ADR 0030 has passed and the Upstash database exists.
+7. **The 60-day rule:** a calendar reminder only. No monitor is built or evaluated.
+8. **Notifications:** **open.** Carlos checks that failed runs reach his inbox; until
+   then the alert is assumed silent.
+
+The command line is `--once --alarm-after-minutes 30`, and the `relay` concurrency
+group queues and never cancels, as proposed.
 
 ## What is being built
 

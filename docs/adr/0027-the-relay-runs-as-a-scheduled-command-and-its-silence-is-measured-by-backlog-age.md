@@ -1,7 +1,7 @@
 # 27. The relay runs as a scheduled command, and its silence is measured by backlog age
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-13
+- **Last revised:** 2026-12-13 (second revision)
 
 ## Context
 
@@ -68,6 +68,21 @@ Redis protocol over TLS**. Results:
 Whether GitHub emails the owner when a workflow fails depends on Carlos's
 notification settings, and that was not checked.
 
+**The workflow exists, but the schedule is not enabled (revised 2026-12-13).**
+`.github/workflows/relay.yml` was added with `workflow_dispatch` only, after Carlos
+approved `docs/proposals/relay-workflow.md`. It runs from a GitHub Environment named
+`relay` that holds `DATABASE_URL` and `REDIS_URL`, uses the owner's database URL
+(a narrower role is a known cost, not done), passes `--once --alarm-after-minutes
+30`, times out at 10 minutes and queues runs in a `relay` concurrency group without
+cancelling. The cadence chosen is `3-58/5 * * * *`, not `*/5`, to avoid the busiest
+minutes; **it is not in the file yet.** A second pull request adds it after Carlos
+has run the workflow by hand once, after the protocol check of ADR 0030, and once
+the Upstash database exists. Two checks remain Carlos's and are **open, not
+assumed**: whether Neon's free compute allowance tolerates a connection every 5
+minutes (the database no longer idles long enough to suspend), and whether failed
+runs reach his inbox. The 60-day rule is mitigated by a calendar reminder only, with
+no monitor. The steps are in `docs/runbooks/relay-workflow.md`.
+
 ## Options considered
 
 ### Where the relay runs
@@ -128,8 +143,8 @@ nothing.
 
 - `--once` runs from a scheduled workflow every 5 minutes.
 - `--loop` is for the local compose stack and for a future always-on host.
-- Secrets for Neon and Upstash live in a GitHub Environment, as the `Migrate`
-  workflow's do (ADR 0025).
+- Secrets for Neon and Upstash live in a GitHub Environment, the
+  `relay` Environment, separate from `production`, which `Migrate` uses (ADR 0025).
 
 ### Redis is Upstash's free plan
 
