@@ -307,18 +307,18 @@ and what is still open:
 **ADR 0027 decided where the relay runs and how its silence is read.** The relay
 is a command, `python -m rag_ingestion.relay`, with `--once` (drain the outbox and
 exit) and `--loop`. `--once` runs from a **scheduled GitHub Actions workflow every
-5 minutes**, because Render's free plan has no background process; `--loop` is for
+15 minutes**, because Render's free plan has no background process; `--loop` is for
 the compose stack and a future always-on host. **Redis is Upstash's free plan**,
 Redis Cloud's the fallback. Its silence is read three ways: `GET /outbox/backlog`
 (`unpublished` and `oldest_unpublished_age_seconds`), one JSON log line per run
 with the same numbers, and a `--once` run that exits non-zero when the oldest
 unpublished row is older than a threshold. The costs are in the ADR: latency of at
-least 5 minutes, GitHub's schedule is not a promise and is disabled after 60 days
+most 15 minutes plus GitHub's delays, GitHub's schedule is not a promise and is disabled after 60 days
 without repository activity, and **if GitHub stops running the workflow nothing
 fails** — only the endpoint shows it.
 
-**Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **One check is left for Carlos**: the relay's own client over `rediss://`, because the test ran in the console's command box, not through the protocol. ADR 0030 is not final until it passes; (2) the **workflow** `.github/workflows/relay.yml`, **approved 2026-12-13 and added with `workflow_dispatch` only, no `schedule:`**
-(`docs/proposals/relay-workflow.md`, `docs/runbooks/relay-workflow.md`); Carlos creates the `relay` Environment and runs it by hand once, and **a second pull request then adds the schedule** (`3-58/5 * * * *`) once the check of (1) has passed and the Upstash database exists. **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) two proposals written, **not approved**: the content route
+**Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **The relay's own client over `rediss://` passed on 2026-12-29** for `XADD`; `XGROUP CREATE`, `XREADGROUP` and `XACK` were run only in Upstash's console (ADR 0030); (2) the **workflow** `.github/workflows/relay.yml`, **approved 2026-12-13**
+(`docs/proposals/relay-workflow.md`, `docs/runbooks/relay-workflow.md`). **The first manual run succeeded on 2026-12-29** (GitHub Actions run 52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s), and **Carlos approved the schedule the same day: every 15 minutes** (`3-59/15 * * * *`), not 5, because of Neon's 100 free compute hours (ADR 0027). Failed-workflow emails are enabled (no failure has yet been seen to arrive) and Neon's limit is checked. **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) two proposals written, **not approved**: the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
 decided) and the indexing-result consumer (`docs/proposals/indexing-result-consumer.md`,
 ingestion's side of contracts ADR 0011, mechanism decided, event shape not -- it waits on
@@ -339,8 +339,8 @@ bounded by Neon's 0.5 GB; a health check that cannot see a wrong `DATABASE_URL`;
 the relay at 4.3 will not fit Render's free plan, which ADR 0027 answers with a
 scheduled command.
 
-**4.3, the relay, is unblocked and decided, and its core is merged but runs
-nowhere.** `EXT3 --> U43` is satisfied, and the decisions ADR 0016 and ADR 0025
+**4.3, the relay, is unblocked and decided, and it runs from the scheduled
+workflow.** `EXT3 --> U43` is satisfied, and the decisions ADR 0016 and ADR 0025
 left open are made (ADR 0027).
 The relay's proposal, `docs/proposals/relay-internals.md`, and ADRs 0028 to 0030 are
 merged: **publish then mark each batch inside one locked transaction, with
@@ -359,10 +359,9 @@ rollback per batch on a non-autocommit connection, logs one JSON line per run
 `duration_seconds`, `outcome`; a failure adds the exception's class and never its
 text), and exits 0 ok, 1 relay failed, 2 bad configuration, 3 alarm
 (`--alarm-after-minutes`, default 30, `--once` only). `REDIS_URL` (a `SecretStr`)
-and `RELAY_BATCH_SIZE` are settings; there is no stream-name setting. **Not
-built:** the schedule (the workflow exists, manual only), and the Upstash protocol check. Redis and the relay
-are in `compose.yaml` (ADR 0021), which CI proves. What stands between the relay and
-going live is the Upstash check, the manual run and the schedule. **Phase 5 (containers) is done** and so is the gate.
+and `RELAY_BATCH_SIZE` are settings; there is no stream-name setting. Redis and the relay
+are in `compose.yaml` (ADR 0021), which CI proves. The workflow runs it against the
+deployed database every 15 minutes (ADR 0027). **Phase 5 (containers) is done** and so is the gate.
 
 **Settled by the implementation:** `published_at` takes its instant from the
 `Clock` port (ADR 0009; ADR 0012 rejected a `DEFAULT now()`), and the use case owns
@@ -433,8 +432,8 @@ failing `--once` run. **The measure now exists but is not exposed:** `Unpublishe
 never negative, `None` when nothing waits) and `PostgresEventBacklog`, **now
 served at `GET /outbox/backlog`** (always `200`, a measurement and not a health
 check, so Render's probe stays on `/openapi.json`). The relay's log line and its
-exit status are in the command now (merged, #67). **Until the command runs somewhere
-nothing marks an event as sent, so on the deployed service the number only grows.**
+exit status are in the command now (merged, #67). **On the deployed service the
+scheduled relay marks events as sent (first manual run 2026-12-29).**
 
 **The transaction boundary is the caller's, everywhere.** No adapter commits.
 If a repository or publisher calls `commit()`, the invariant above is gone and

@@ -2,9 +2,9 @@
 
 The workflow cannot run in a unit test, and the project has no YAML dependency, so
 these read the text. They hold the three things the approved proposal made rules
-and that a later edit could undo without any test noticing: the schedule is absent
-until the second pull request adds it, the job reads its credentials from the
-`relay` Environment, and every action is pinned to a commit.
+and that a later edit could undo without any test noticing: the schedule is every
+15 minutes and nothing else starts the job on its own, the job reads its credentials
+from the `relay` Environment, and every action is pinned to a commit.
 """
 
 import re
@@ -14,15 +14,16 @@ _WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "rel
 
 
 def _code_lines() -> list[str]:
-    """The workflow without its comments, which explain the schedule's absence."""
+    """The workflow without its comments, which explain the schedule."""
     lines = _WORKFLOW.read_text(encoding="utf-8").splitlines()
     return [line for line in lines if not line.lstrip().startswith("#")]
 
 
-def test_the_workflow_has_no_schedule_yet() -> None:
+def test_the_workflow_runs_every_15_minutes_and_by_hand() -> None:
     code = "\n".join(_code_lines())
     assert "workflow_dispatch:" in code
-    assert not re.search(r"^\s*(schedule|push|pull_request)\s*:", code, re.MULTILINE)
+    assert re.findall(r'cron:\s*"([^"]*)"', code) == ["3-59/15 * * * *"]
+    assert not re.search(r"^\s*(push|pull_request)\s*:", code, re.MULTILINE)
 
 
 def test_the_job_runs_in_the_relay_environment() -> None:

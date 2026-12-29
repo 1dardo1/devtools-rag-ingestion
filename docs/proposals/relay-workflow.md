@@ -19,6 +19,7 @@ Carlos's answers to the questions at the end, in order:
    Carlos creates it and the secrets in GitHub's interface. Not `production`.
 2. **Cadence:** `3-58/5 * * * *`, to be used by the second pull request. This file's
    `*/5` examples are superseded.
+   **Changed on 2026-12-29:** every 15 minutes, `3-59/15 * * * *` (ADR 0027).
 3. **Database role:** the owner's `DATABASE_URL` for now. A narrower role stays a
    known cost, recorded in ADR 0027.
 4. **Timeout:** 10 minutes.

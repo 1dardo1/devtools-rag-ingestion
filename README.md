@@ -102,8 +102,8 @@ person or a probe tells a relay that has stopped from one with nothing to do: a
 stopped relay shows as that number only growing. It always answers `200`, however
 large the number, because it is a measurement and the judgement belongs to whoever
 reads it. It reads the database, so it is deliberately not a health check.
-**Until the relay runs against the deployed service nothing marks an event as sent
-there, so on it this number only grows.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
+**On the deployed service the relay runs every 15 minutes, so an age well above
+that is worth a look.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 
 `library_version` and `source_url` are optional; `source_library` and `doc_type`
 are not. Every refusal answers with the same shape, `{"code", "detail"}`, because
@@ -257,9 +257,9 @@ work the roadmap did not name.
 
 Honest about the shape of the thing rather than the plan for it:
 
-- **The relay runs nowhere in production.** It exists and the compose stack runs
-  it, but the scheduled workflow that would run it against the hosted Redis is
-  not built, so on the deployed service nothing drains the outbox yet.
+- **The relay is not continuous.** A scheduled GitHub Actions workflow runs it every
+  15 minutes, GitHub does not promise to start it on time, and nothing consumes the
+  stream yet.
   [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 - **There is no public deployment yet**, which is the one thing this repository
   owes before the retrieval service is started.

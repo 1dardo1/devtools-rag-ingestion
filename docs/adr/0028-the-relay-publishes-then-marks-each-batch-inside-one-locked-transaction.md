@@ -1,7 +1,7 @@
 # 28. The relay publishes then marks each batch inside one locked transaction
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-26
+- **Last revised:** 2026-12-29
 
 ## Context
 
@@ -12,7 +12,7 @@ commit, so the relay cannot promise order across batches.
 
 ADR 0027 decided where the relay runs and how its silence is read: a command,
 `python -m rag_ingestion.relay`, with `--once` run from a scheduled workflow every
-5 minutes, and a silence measured by the age of the oldest unpublished row. This
+15 minutes, and a silence measured by the age of the oldest unpublished row. This
 record decides something else, which is how one run moves rows across: what a
 batch is, what is locked, in what order a row is sent and marked, and what happens
 when a send fails.
@@ -25,11 +25,9 @@ ingestion. It is not measured anywhere, and the proposal's "well under a second"
 is an estimate as well.
 
 **Depends on the Upstash test in ADR 0027.** This record assumes the stream
-accepts `XADD` on the broker it is written against. ADR 0027's ten-minute test of
-`XADD`, `XGROUP CREATE`, `XREADGROUP` and `XACK` on a free Upstash database has not
-been run. The locking and marking below do not depend on the broker. Only the
-publish target does, so a failed test changes where the messages go and leaves the
-shape of the transaction as it is.
+accepts `XADD` on the broker it is written against. It does: the relay's first manual
+run published over `rediss://` on 2026-12-29 (ADR 0030). The locking and marking
+below do not depend on the broker.
 
 ## Options considered
 
