@@ -44,7 +44,7 @@ Two things to know before you try it:
 
 ## What it accepts
 
-Four endpoints, three of them about documents. Content arrives **base64-encoded inside JSON**, because the
+Five endpoints, four of them about documents. Content arrives **base64-encoded inside JSON**, because the
 domain stores arbitrary bytes and a service that cannot take a file with a `\0` in
 it is not storing bytes — [ADR
 0015](docs/adr/0015-the-http-layer.md) records the alternatives that were
@@ -88,7 +88,25 @@ curl http://localhost:8000/documents/$DOCUMENT_ID
 #      "status": "pending", "ingested_at": "2026-09-13T08:17:34.105557Z"}
 ```
 
-The fourth endpoint is about the service and not about a document: how many
+Download the bytes, exactly as they were submitted:
+
+```bash
+curl -i http://localhost:8000/documents/$DOCUMENT_ID/content
+# HTTP/1.1 200 OK
+# content-length: 44
+# content-type: application/octet-stream
+#
+# FastAPI runs a def endpoint in a threadpool.
+
+curl -s http://localhost:8000/documents/$DOCUMENT_ID/content | sha256sum
+# 0ddef454d568cc71b7e186a8c024984cd5eb1db0784dd6f2c2b0fa83af9d4bb3  -
+```
+
+The body is the raw bytes: no JSON, no base64 and no metadata. That hash is the
+`content_hash` of the event announcing the document, so whoever downloads it can
+check what arrived. The route answers whatever the document's `status` is.
+
+The last endpoint is about the service and not about a document: how many
 announcements are waiting to go out, and for how long the oldest has waited.
 
 ```bash

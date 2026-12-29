@@ -6,6 +6,7 @@ pass while the service was broken.
 """
 
 import base64
+import hashlib
 from collections.abc import Iterator
 from http import HTTPStatus
 
@@ -224,11 +225,11 @@ class TestTheTransactionIsPerRequestAndRolledBackOnRefusal:
     def test_every_declared_dependency_is_wired(self, client: TestClient) -> None:
         """A provider the composition root forgot is a runtime 500, not an error.
 
-        Touching all four routes is the only thing that proves all four
+        Touching all five routes is the only thing that proves all five
         overrides exist, because nothing else does. The fourth, the backlog, was
-        added by ADR 0027.
+        added by ADR 0027, and the fifth, the content, by contracts ADR 0010.
         """
-        collection_id = client.post("/collections", json={"name": "all-four"}).json()[
+        collection_id = client.post("/collections", json={"name": "all-five"}).json()[
             "collection_id"
         ]
         document_id = client.post(
@@ -237,6 +238,48 @@ class TestTheTransactionIsPerRequestAndRolledBackOnRefusal:
 
         assert client.get(f"/documents/{document_id}").status_code == HTTPStatus.OK
         assert client.get("/outbox/backlog").status_code == HTTPStatus.OK
+        content = client.get(f"/documents/{document_id}/content")
+        assert content.status_code == HTTPStatus.OK
+
+
+class TestTheContentOverHttp:
+    """The round trip contracts ADR 0010 says the consumer relies on."""
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            pytest.param(b"\x00\xff\x80 not text", id="binary"),
+            pytest.param(
+                bytes(range(256))
+                * (IngestionLimits().max_document_size_in_bytes // 256),
+                id="largest",
+            ),
+        ],
+    )
+    def test_the_bytes_downloaded_hash_to_what_was_stored_and_announced(
+        self,
+        client: TestClient,
+        collection_id: str,
+        migrated: Connection,
+        content: bytes,
+    ) -> None:
+        document_id = client.post(
+            f"/collections/{collection_id}/documents", json=_document(content)
+        ).json()["document_id"]
+
+        response = client.get(f"/documents/{document_id}/content")
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.content == content
+        digest = hashlib.sha256(response.content).hexdigest()
+        stored = migrated.execute(
+            "SELECT content_hash FROM documents WHERE document_id = %s",
+            (document_id,),
+        ).fetchone()
+        announced = migrated.execute("SELECT payload FROM outbox").fetchone()
+        assert stored == (digest,)
+        assert announced is not None
+        assert announced[0]["content_hash"] == digest
 
 
 class TestTheRequestIdentifier:
