@@ -1,7 +1,7 @@
 # 17. The composition root
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-29
 
 ## Context
 
@@ -111,8 +111,10 @@ rather than arranging an environment, with `None` meaning "read the environment"
 which is what a deployment does.
 
 `build` configures logging, creates the app, adds the request-id middleware, and
-overrides all four providers (the fourth, `get_event_backlog`, was added by ADR
-0027 and reads the outbox on its own request). Each provider depends on
+overrides all five providers (the fourth, `get_event_backlog`, was added by ADR
+0027 and reads the outbox on its own request; the fifth, `get_document_content`,
+serves the route of contracts ADR 0010). *Corrected 2026-12-29: this record said
+there were four.* Each provider depends on
 `unit_of_work`, and FastAPI caches a dependency per request, so the three adapters
 of an ingestion receive the **same** connection.
 
@@ -152,5 +154,6 @@ connection and authentication handshake each time. Deferred on principle 10 of
 to measure yet. `psycopg-pool` is the obvious answer when there is.
 
 **Negative: a forgotten override is still only caught at runtime.** The test that
-touches all four routes is the whole of the protection, and it works by
-exercising every route rather than by anything structural.
+touches all five routes is the whole of the protection, and it works by
+exercising every route rather than by anything structural. *Corrected
+2026-12-29: this record said four routes.*
