@@ -105,6 +105,28 @@ class DocumentRepository(Protocol):
         ...
 
 
+class DocumentStatusRecorder(Protocol):
+    """Where a document's status is read and written when a report arrives.
+
+    **Separate from `DocumentRepository`**, whose clients never write a status.
+    Neither method commits: the caller owns the transaction, and the lock lasts
+    until it ends (ADR 0013, ADR 0032).
+    """
+
+    def get_for_update(self, document_id: DocumentId) -> Document | None:
+        """Retrieve a document and lock it, or `None` when there is none.
+
+        A second caller asking for the same document waits for the first one's
+        transaction to end, and then sees what it wrote. Without that, two
+        different reports could both read `pending` and the later one would win.
+        """
+        ...
+
+    def save_status(self, document: Document) -> None:
+        """Store the status of a document, and nothing else about it."""
+        ...
+
+
 class DocumentContentReader(Protocol):
     """Where a stored document's bytes are read back from.
 

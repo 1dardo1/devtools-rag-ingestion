@@ -256,7 +256,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty-one ADRs, in `docs/adr/`. 491 tests — 391 unit, 100 integration (counted with
+- Thirty-two ADRs, in `docs/adr/`. 512 tests — 407 unit, 105 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
@@ -323,9 +323,11 @@ fails** — only the endpoint shows it.
 decided), **approved 2026-12-29 and built**: the port, the use case, the adapter and the
 route (`GET /documents/{document_id}/content`); the corrections to the contracts
 repository's snapshots (its decision 9) are pending; the indexing-result consumer
-(`docs/proposals/indexing-result-consumer.md`, ingestion's side of contracts ADR 0011,
-mechanism decided, event shape not -- it waits on retrieval's Phase 8) is still **not
-approved**; (4) the outbox retention command (below), to be written up as an ADR
+(`docs/proposals/indexing-result-consumer.md`, ingestion's side of contracts ADRs 0011
+and 0012), **approved 2026-12-29**: its first step is built (the `DocumentStatusRecorder`
+port, `RecordIndexingResult` and the PostgreSQL adapter, ADR 0032), with **no caller
+yet**; the Redis adapter, the command and the workflow step are not built, and the
+first two wait on the contracts release `v0.4.0`; (4) the outbox retention command (below), to be written up as an ADR
 first. **Done:** the `GET /outbox/backlog` endpoint, the relay proposal and ADRs 0028 to
 0030, and the relay's whole implementation up to the command: the core, the PostgreSQL
 adapter, the Redis adapter and the command are merged (#60, #62, #66, #67). The retrieval
