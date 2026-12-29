@@ -6,14 +6,8 @@ from enum import StrEnum
 from rag_ingestion.domain.document_id import DocumentId
 from rag_ingestion.domain.document_status import DocumentStatus
 from rag_ingestion.domain.errors import IllegalStatusTransitionError
+from rag_ingestion.domain.indexing_report import IndexingOutcome
 from rag_ingestion.domain.ports import DocumentStatusRecorder
-
-
-class IndexingOutcome(StrEnum):
-    """What a report says happened. Ours, not the wire's."""
-
-    INDEXED = "indexed"
-    FAILED = "failed"
 
 
 class RecordingResult(StrEnum):

@@ -2,7 +2,8 @@
 
 - **Status:** Approved by Carlos on 2026-12-29, the decisions marked *needs
   approval* as recommended, with the answers under "Answers" below. Step 1 of
-  decision 8 is built (ADR 0032); steps 2 and 3 are not. The body is as proposed:
+  decision 8 is built, and step 2, the command (ADR 0032); step 3, the workflow
+  step, is not. The body is as proposed:
   since it was written, contracts ADR 0012 has defined the events
   (`DocumentIndexed`, `DocumentIndexingFailed`, stream `documents.indexing`), in a
   release, `v0.4.0`, that had no tag on 2026-12-29.

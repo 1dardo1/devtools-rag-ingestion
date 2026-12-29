@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 import pytest
 
 from rag_ingestion.application.record_indexing_result import (
-    IndexingOutcome,
     RecordIndexingResult,
     RecordingResult,
 )
@@ -15,6 +14,7 @@ from rag_ingestion.domain.doc_type import DocType
 from rag_ingestion.domain.document import Document
 from rag_ingestion.domain.document_id import DocumentId
 from rag_ingestion.domain.document_status import DocumentStatus
+from rag_ingestion.domain.indexing_report import IndexingOutcome
 from rag_ingestion.domain.metadata import Metadata
 from rag_ingestion.domain.ports import DocumentStatusRecorder
 

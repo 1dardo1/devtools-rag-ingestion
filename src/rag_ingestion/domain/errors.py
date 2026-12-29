@@ -168,7 +168,7 @@ class InvalidBatchSizeError(DomainError):
 
 
 class EventBrokerError(DomainError):
-    """Raised by a broker adapter when it could not send a row.
+    """Raised by a broker adapter when it could not send a row, or read reports.
 
     The relay retries on this and on nothing else, so an adapter translates what
     its client raises into this error and a bug elsewhere is not retried as if it
