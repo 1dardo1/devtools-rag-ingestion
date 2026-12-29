@@ -36,7 +36,8 @@ adapters, with the dependency arrow pointing inward.
   LLM client. If a proposal mentions any of these, the boundary has been crossed
   and the answer is no.
 - It does not read from the retrieval service's store, and does not call it.
-- It does not decide how documents are indexed. It only records that they exist.
+- It does not decide how documents are indexed. It records that they exist, and
+  the indexing result the retrieval service reports for each (ADR 0032).
 
 ## Rules specific to this repository
 
@@ -331,10 +332,9 @@ decided), **approved 2026-12-29 and built**: the port, the use case, the adapter
 route (`GET /documents/{document_id}/content`); the corrections to the contracts
 repository's snapshots (its decision 9) are pending; the indexing-result consumer
 (`docs/proposals/indexing-result-consumer.md`, ingestion's side of contracts ADRs 0011
-and 0012), **approved 2026-12-29**: its first step is built (the `DocumentStatusRecorder`
-port, `RecordIndexingResult` and the PostgreSQL adapter, ADR 0032), with **no caller
-yet**; the Redis adapter, the command and the workflow step are not built, and the
-first two wait on the contracts release `v0.4.0`; (4) the outbox retention command (below), to be written up as an ADR
+and 0012), **approved 2026-12-29 and built** (ADR 0032): the `DocumentStatusRecorder`
+port, `RecordIndexingResult`, the PostgreSQL and Redis adapters, the command and its step
+in the relay workflow; retrieval publishes no report yet; (4) the outbox retention command (below), to be written up as an ADR
 first. **Done:** the `GET /outbox/backlog` endpoint, the relay proposal and ADRs 0028 to
 0030, and the relay's whole implementation up to the command: the core, the PostgreSQL
 adapter, the Redis adapter and the command are merged (#60, #62, #66, #67). The retrieval
