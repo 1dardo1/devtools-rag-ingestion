@@ -4,8 +4,10 @@
   succeeded on 2026-12-29.
 - **For:** Carlos.
 - **Where it comes from:** `docs/proposals/relay-workflow.md` and ADR 0027.
-- **The file:** `.github/workflows/relay.yml`. It runs
-  `python -m rag_ingestion.relay --once --alarm-after-minutes 30` on `main`.
+- **The file:** `.github/workflows/relay.yml`. It runs, on `main`, in two steps of one
+  job: `python -m rag_ingestion.relay --once --alarm-after-minutes 30`, then
+  `python -m rag_ingestion.indexing_consumer --once` (ADR 0032). Each runs even if the
+  other failed; the run is red if either did, so **first see which step failed**.
 
 ## Ground rules
 
@@ -46,6 +48,8 @@ Run it a few times and note `duration_seconds`: it is what would justify changin
 
 ## 4. What each exit code means
 
+The relay step, `Run the relay once`:
+
 | Code | `outcome` | Meaning | Look at |
 |---|---|---|---|
 | 0 | `ok` or `stopped` | The outbox was drained, or the run was asked to stop between batches. | Nothing. |
@@ -55,6 +59,35 @@ Run it a few times and note `duration_seconds`: it is what would justify changin
 
 If a run is cancelled at the 10-minute timeout no line is written. Nothing was
 committed, and the next run sends the rows again.
+
+The second step, `Record indexing reports`:
+
+| Code | `outcome` | Meaning | Look at |
+|---|---|---|---|
+| 0 | `ok` | Every report read was dealt with. Also when there is nothing to read: the first run creates the empty stream `documents.indexing` and its group. | Nothing. |
+| 1 | `undecodable_entries` | An entry could not be decoded. The others were applied; this one stays pending and fails **every** run. | The `entry cannot be decoded` lines, which carry `entry_id`. See below. |
+| 1 | `failed` | Redis or PostgreSQL failed. Nothing unacknowledged is lost; the next run retries it. | `error_class`, `cause_class`. |
+| 2 | `bad_configuration` | The command could not start. | The Environment's secrets. |
+
+### An entry that cannot be decoded
+
+In Upstash's console, with the `entry_id` from the log:
+
+```
+XRANGE documents.indexing <entry_id> <entry_id>
+```
+
+If it is a valid report from a newer version of the contracts package, do **not**
+acknowledge it: move the pin in ingestion, and a later run applies it. If it is broken,
+acknowledge it by hand:
+
+```
+XACK documents.indexing ingestion <entry_id>
+```
+
+It answers `1`. The report is then never applied, so its document, if the entry names
+one, stays `pending`. `XPENDING documents.indexing ingestion - + 10` lists what is
+still waiting.
 
 ## 5. The schedule
 

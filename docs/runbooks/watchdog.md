@@ -8,7 +8,7 @@
 | Issue title | Opens when | What to do |
 |---|---|---|
 | `[RAG] Outbox backlog needs attention` | The oldest unpublished event is over 1 hour old, or `GET /outbox/backlog` does not answer after three tries. | Read the Relay runs, then Render and Neon. |
-| `[RAG] The Relay workflow is not running` | The workflow is disabled, or no scheduled run has succeeded in 6 hours. A manual run does not count. | Actions tab, `Relay`: enable it, or read the failed run. |
+| `[RAG] The Relay workflow is not running` | The workflow is disabled, or no scheduled run has succeeded in 6 hours. A manual run does not count. | Actions tab, `Relay`: enable it, or read the failed run. A red run may be the indexing consumer's step while events are still being sent (`relay-workflow.md`, section 4). |
 | `[RAG] GitHub will soon disable the scheduled workflows` | No commit on `main` for 45 days. | Merge a real change. If already disabled, press "Enable workflow". |
 | `[RAG] The Redis keep-alive failed` | The Monday or Thursday job did not succeed. | Read its log (error class only), then Upstash's console. |
 

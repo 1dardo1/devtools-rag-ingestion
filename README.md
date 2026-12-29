@@ -88,6 +88,9 @@ curl http://localhost:8000/documents/$DOCUMENT_ID
 #      "status": "pending", "ingested_at": "2026-09-13T08:17:34.105557Z"}
 ```
 
+`pending` means stored and not yet reported on. It becomes `indexed` or `failed` once
+the retrieval service reports back and the scheduled consumer records it.
+
 Download the bytes, exactly as they were submitted:
 
 ```bash
@@ -279,9 +282,9 @@ Honest about the shape of the thing rather than the plan for it:
   15 minutes, GitHub does not promise to start it on time, and nothing consumes the
   stream yet.
   [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
-- **Indexing reports are not read on a schedule.** The command that records them,
-  `python -m rag_ingestion.indexing_consumer --once`, exists, but no workflow runs
-  it yet, so every deployed document stays `pending`.
+- **A status is only as fresh as the schedule.** The workflow that runs the relay
+  then runs `python -m rag_ingestion.indexing_consumer --once`, so a document stays
+  `pending` until retrieval has reported on it and a later run has recorded that.
   [ADR 0032](docs/adr/0032-indexing-reports-are-recorded-through-a-narrow-locking-port.md).
 - **There is no public deployment yet**, which is the one thing this repository
   owes before the retrieval service is started.

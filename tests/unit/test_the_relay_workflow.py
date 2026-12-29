@@ -35,6 +35,30 @@ def test_the_command_passes_the_alarm_threshold_explicitly() -> None:
     assert "python -m rag_ingestion.relay --once --alarm-after-minutes 30" in code
 
 
+def _step(name: str) -> str:
+    steps = "\n".join(_code_lines()).split("\n      - ")
+    (step,) = [step for step in steps if step.startswith(f"name: {name}\n")]
+    return step
+
+
+def test_indexing_reports_are_recorded_even_when_the_relay_fails() -> None:
+    code = "\n".join(_code_lines())
+    assert code.index("rag_ingestion.relay") < code.index(
+        "rag_ingestion.indexing_consumer"
+    )
+    assert "id: install" in _step("Install the locked runtime dependencies")
+    step = _step("Record indexing reports")
+    condition = "if: ${{ !cancelled() && steps.install.outcome == 'success' }}"
+    assert condition in step
+    assert "run: uv run --no-sync python -m rag_ingestion.indexing_consumer --once" in (
+        step
+    )
+    for name in ("DATABASE_URL", "REDIS_URL"):
+        assert f"{name}: ${{{{ secrets.{name} }}}}" in step
+    # A failed step must still fail the job.
+    assert "continue-on-error" not in code
+
+
 def test_runs_queue_and_never_cancel() -> None:
     code = _code_lines()
     assert "  group: relay" in code
