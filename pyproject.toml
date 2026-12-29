@@ -40,7 +40,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-devtools-rag-contracts = { git = "https://github.com/1dardo1/devtools-rag-contracts", tag = "v0.3.0" }
+devtools-rag-contracts = { git = "https://github.com/1dardo1/devtools-rag-contracts", tag = "v0.4.0" }
 
 [build-system]
 requires = ["hatchling"]

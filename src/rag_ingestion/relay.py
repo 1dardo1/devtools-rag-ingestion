@@ -133,7 +133,7 @@ def _measure(resources: RunResources) -> EventBacklogReport:
     return report
 
 
-def _failure_context(error: Exception) -> dict[str, object]:
+def failure_context(error: Exception) -> dict[str, object]:
     """Describe a failure without repeating what a client library wrote.
 
     A client's message can name a host, a port or the whole URL, and the URL holds
@@ -223,7 +223,7 @@ def run_cycle(
         "duration_seconds": round(monotonic() - started, 3),
     }
     if error is not None:
-        context.update(_failure_context(error))
+        context.update(failure_context(error))
     logger.log(
         logging.INFO if status == EXIT_OK else logging.ERROR, "relay run", extra=context
     )
@@ -301,7 +301,7 @@ def parse_arguments(argv: Sequence[str] | None = None) -> Arguments:
     )
 
 
-def _load_settings() -> Settings | list[str]:
+def load_settings() -> Settings | list[str]:
     """Return the settings, or the names (never the values) of the unusable ones."""
     try:
         # `database_url` is required and `pydantic-settings` fills it from the
@@ -324,7 +324,7 @@ def _load_settings() -> Settings | list[str]:
 
 
 def _open_run_for(settings: Settings, sleep: Callable[[float], None]) -> OpenRun:
-    assert settings.redis_url is not None  # noqa: S101 - `_load_settings` checked
+    assert settings.redis_url is not None  # noqa: S101 - `load_settings` checked
     redis_url = settings.redis_url.get_secret_value()
 
     @contextmanager
@@ -396,7 +396,7 @@ def main(
     except SystemExit as exit_request:
         return exit_request.code if isinstance(exit_request.code, int) else EXIT_OK
 
-    settings = _load_settings()
+    settings = load_settings()
     configure_logging("INFO" if isinstance(settings, list) else settings.log_level)
     if isinstance(settings, list):
         logger.error(

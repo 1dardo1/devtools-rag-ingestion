@@ -279,6 +279,10 @@ Honest about the shape of the thing rather than the plan for it:
   15 minutes, GitHub does not promise to start it on time, and nothing consumes the
   stream yet.
   [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
+- **Indexing reports are not read on a schedule.** The command that records them,
+  `python -m rag_ingestion.indexing_consumer --once`, exists, but no workflow runs
+  it yet, so every deployed document stays `pending`.
+  [ADR 0032](docs/adr/0032-indexing-reports-are-recorded-through-a-narrow-locking-port.md).
 - **There is no public deployment yet**, which is the one thing this repository
   owes before the retrieval service is started.
 - **There is no health endpoint.** The compose health check probes

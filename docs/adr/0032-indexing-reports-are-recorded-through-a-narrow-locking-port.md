@@ -48,17 +48,28 @@ the wire. It reads the document locked, moves a `pending` one through
 `PostgresDocumentRepository.get`, and updates the `status` column only. It never
 commits (ADR 0013): the caller commits, and acknowledges only after that.
 
-Also approved, and not built yet:
+The consumer is `python -m rag_ingestion.indexing_consumer --once`. It reads
+through the `IndexingResultStream` port with a consumer group (`ingestion`, one
+fixed consumer name), first what earlier runs left pending and then what is new.
+Per batch it applies the reports **in a stable sort by `document_id`**, commits,
+and only then acknowledges. It connects to PostgreSQL only when there is a report
+to apply.
 
-- The consumer is a second step of the relay's workflow. Either step failing
-  fails the job, and each runs even if the other failed. A separate workflow was
-  rejected: a second schedule and a second dependency install.
 - No alarm in the first version: a late consumer leaves statuses stale, never
   wrong.
 - An entry that cannot be decoded is left unacknowledged and skipped, and the run
   exits non-zero. Blocking the stream, or acknowledging it away, were rejected.
+  An entry with no `event_type` counts as one. An unknown `event_type` is
+  acknowledged and logged (contracts ADR 0012).
+- A pending entry the stream has already trimmed or deleted is acknowledged and
+  logged: nothing is left to apply.
 - The batch size is a `--batch-size` argument, default 100, not a setting.
 - No separate Upstash test.
+
+Also approved, and not built yet: the consumer is a second step of the relay's
+workflow. Either step failing fails the job, and each runs even if the other
+failed. A separate workflow was rejected: a second schedule and a second
+dependency install.
 
 ## Consequences
 
@@ -69,10 +80,15 @@ from a row to a `Document` stays in one place. It also relies on PostgreSQL's
 default `READ COMMITTED`.
 
 **Negative: locks are held until the caller commits**, so a second run reaching
-the same document waits. Two runs that lock the same documents in different
-orders can deadlock; PostgreSQL aborts one, whose entries are delivered again.
+the same document waits. The command locks in `document_id` order within a batch,
+and holds no lock across batches, so two overlapping runs cannot deadlock each
+other. A caller that locks in another order could; PostgreSQL would abort one.
 
-**Negative: the code has no caller** until the command exists.
+**Negative: a poison entry turns every run red** until somebody acknowledges or
+deletes it by hand.
+
+**Negative: nothing runs the command on a schedule** until the workflow step
+exists.
 
 **Negative: a `failed` document is now possible**, which makes its content
 submittable again (ADR 0012). An integration test holds that.

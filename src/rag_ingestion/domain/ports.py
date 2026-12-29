@@ -22,6 +22,7 @@ from rag_ingestion.domain.content_hash import ContentHash
 from rag_ingestion.domain.document import Document
 from rag_ingestion.domain.document_id import DocumentId
 from rag_ingestion.domain.events import DocumentIngested
+from rag_ingestion.domain.indexing_report import StreamEntry
 from rag_ingestion.domain.outbox_row import OutboxRow
 from rag_ingestion.domain.unpublished_events import UnpublishedEvents
 
@@ -124,6 +125,31 @@ class DocumentStatusRecorder(Protocol):
 
     def save_status(self, document: Document) -> None:
         """Store the status of a document, and nothing else about it."""
+        ...
+
+
+class IndexingResultStream(Protocol):
+    """Where the reports about indexing are read and acknowledged.
+
+    An entry read and not acknowledged stays pending, and is returned again by
+    `read_pending` in a later run. **Acknowledge only after the commit** that
+    applied it: a repeat changes nothing, and a lost report is never recovered.
+    """
+
+    def read_pending(self, after: str, limit: int) -> Sequence[StreamEntry]:
+        """Return up to `limit` entries delivered before and not acknowledged.
+
+        Oldest first, only those after the entry id `after`; `"0"` is the start.
+        The cursor is what lets a run step over an entry it cannot acknowledge.
+        """
+        ...
+
+    def read_new(self, limit: int) -> Sequence[StreamEntry]:
+        """Return up to `limit` entries never delivered before, without waiting."""
+        ...
+
+    def acknowledge(self, entry_ids: Sequence[str]) -> None:
+        """Record that these entries are done with."""
         ...
 
 
