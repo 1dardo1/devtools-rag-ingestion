@@ -5,7 +5,7 @@
 # Runs every 15 minutes, and by hand from the Actions tab. Not every 5: by estimate that
 # keeps Neon's compute awake nearly all month, about 180 CU-hours against the free
 # plan's 100; 15 minutes is about 60, API traffic not counted (ADR 0027). The minutes
-# (3, 18, 33, 48) avoid the busiest instants of the hour. GitHub does not promise that
+# (4, 19, 34, 49) avoid the busiest instants of the hour. GitHub does not promise that
 # a scheduled run starts on time, and runs a schedule from `main` only.
 #
 # The commands decide whether the run is green. Their exit status is the alert. The
@@ -21,7 +21,7 @@ name: Relay
 
 on:
   schedule:
-    - cron: "3-59/15 * * * *"
+    - cron: "4-59/15 * * * *"
   workflow_dispatch:
 
 # The job reads the repository and nothing else. Its two credentials come from the
