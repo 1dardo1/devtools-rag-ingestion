@@ -1,6 +1,10 @@
 # Proposal: serving a document's content, `GET /documents/{document_id}/content`
 
-- **Status:** Proposed. Nothing is approved and nothing here is code.
+- **Status:** Approved by Carlos on 2026-12-29. Named in the approval: the narrow port
+  and the new use case (decisions 1 and 2), no hash header (decision 4, option X) and the
+  extension of the README guard test (decision 8). Questions 3 to 5 were not answered.
+  Built so far: the first pull request of "Order of work" (port, use case, PostgreSQL
+  adapter; the port's method is `read`). The route does not exist yet.
 - **Scope:** ingestion's side of `devtools-rag-contracts` ADR 0010, which Carlos
   accepted on 2026-12-12. **The decision to serve the bytes at that route is made
   and is not reopened here.** This proposal settles what that ADR left to
@@ -54,7 +58,7 @@ Fixed by that ADR, repeated here only so this file can be read alone:
 
 ## Decisions
 
-### 1. Where the read lives: a narrow port, `DocumentContentReader` (needs approval)
+### 1. Where the read lives: a narrow port, `DocumentContentReader` (approved 2026-12-29)
 
 A new `Protocol` in `domain/ports.py` with one method that returns a document's bytes,
 or `None` when there is no such document. A new adapter, `PostgresDocumentContentReader`,
@@ -85,7 +89,7 @@ The method's name and the exact return type are not decided here beyond "bytes o
 `None`". If decision 4 below chooses to expose the hash, the return type grows (the
 hash is on the same row), and that is a second reason to settle both together.
 
-### 2. A use case, `GetDocumentContent` (needs approval: a new use case over a new port)
+### 2. A use case, `GetDocumentContent` (approved 2026-12-29)
 
 `GetDocumentContent.execute(document_id) -> bytes | None`, with the one collaborator, the
 reader, like `GetIngestionStatus`. It reads no clock and has no rule: it exists because
@@ -138,7 +142,7 @@ It is a form of concurrency control (section 4) and a second tuning knob; it ans
 worst case nobody has observed. It is the first thing to reach for if the measurement shows
 trouble.
 
-### 4. Response headers: `Content-Length` yes, a hash header is a question
+### 4. Response headers: `Content-Length` yes, no hash header (X, approved 2026-12-29)
 
 `Content-Length` and `Content-Type: application/octet-stream` are settled (above and ADR
 0010). **Whether to also expose the document's hash is not decided here.** The options:
@@ -230,7 +234,7 @@ route does.
 schema.** Nothing about the body streams (decision 3) and nothing is a file; they would put
 a cost behind a documentation convenience.
 
-### 8. The README and its guard (needs approval: it edits an existing test)
+### 8. The README and its guard (approved 2026-12-29; second pull request)
 
 The README gains the route in "What it accepts", **with a `curl` run against a real server**
 (as ADR 0023 did for the others), showing the headers and a hash of the body matching the
@@ -361,10 +365,10 @@ exists.
 
 ## Questions for the reviewer
 
-1. **Narrow port or a method on `DocumentRepository`?** The recommendation is the narrow port,
+1. **Narrow port or a method on `DocumentRepository`?** *Answered 2026-12-29: the narrow port.* The recommendation is the narrow port,
    for the single-file-reads-`content` guarantee. Is that worth a new port, or is one more
    method simpler to defend?
-2. **Hash on the response: X, Y or Z?** The proposal's default is X (none), as ADR 0010 reads.
+2. **Hash on the response: X, Y or Z?** *Answered 2026-12-29: X.* The proposal's default is X (none), as ADR 0010 reads.
    If Y is chosen, caching is introduced and needs its own approval.
 3. **Is the maximum-size measurement a gate?** If one 5 MiB read peaks above about a quarter of
    the instance's memory, should the route wait for a mitigation, or ship and be revisited?

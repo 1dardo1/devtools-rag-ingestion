@@ -105,6 +105,23 @@ class DocumentRepository(Protocol):
         ...
 
 
+class DocumentContentReader(Protocol):
+    """Where a stored document's bytes are read back from.
+
+    **Separate from `DocumentRepository` on purpose.** That port answers
+    questions about documents without ever touching their content, which can be
+    megabytes; ADR 0012 keeps the two on one table on the strength of that. A
+    port of its own lets one adapter be the only one that reads the column.
+    """
+
+    def read(self, document_id: DocumentId) -> bytes | None:
+        """Return a document's bytes, or `None` when there is no such document.
+
+        Whatever the document's status: the bytes are never updated once stored.
+        """
+        ...
+
+
 class CollectionRepository(Protocol):
     """Where collections are kept.
 
