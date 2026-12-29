@@ -1,6 +1,11 @@
 # Proposal: ingestion consumes indexing results
 
-- **Status:** Proposed. Nothing is approved and nothing here is code.
+- **Status:** Approved by Carlos on 2026-12-29, the decisions marked *needs
+  approval* as recommended, with the answers under "Answers" below. Step 1 of
+  decision 8 is built (ADR 0032); steps 2 and 3 are not. The body is as proposed:
+  since it was written, contracts ADR 0012 has defined the events
+  (`DocumentIndexed`, `DocumentIndexingFailed`, stream `documents.indexing`), in a
+  release, `v0.4.0`, that had no tag on 2026-12-29.
 - **Scope:** ingestion's side of `devtools-rag-contracts` ADR 0011, accepted by
   Carlos on 2026-12-12 **for the mechanism only**: retrieval publishes a result
   event per document to a **second Redis stream**, and ingestion consumes it with a
@@ -381,3 +386,14 @@ At one run every five minutes: 12 an hour, 288 a day, about **8,640 a month**.
 6. **Is `--batch-size` as a command-line argument acceptable,** or should the consumer have a setting like
    `RELAY_BATCH_SIZE`, which section 4 puts behind approval?
 7. **Should the Upstash test be run before any of steps 2 and 3, as the relay's was?** It is the same unknown.
+
+## Answers (Carlos, 2026-12-29)
+
+1. The narrow `DocumentStatusRecorder` port, with a row lock.
+2. A second step of the relay's workflow. Either step failing fails the job, and
+   each runs even if the other failed.
+3. No alarm in the first version.
+4. A poison entry is left unacknowledged and skipped, and the run exits non-zero.
+5. Build step 1 now.
+6. `--batch-size` as a command-line argument, default 100.
+7. No separate Upstash test.
