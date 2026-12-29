@@ -80,6 +80,12 @@ rag-contracts — Pydantic event schemas. Installed into both services
 as a pinned Git dependency. Single source of truth.
 ```
 
+**Indexing results travel back.** The retrieval service reports each document's
+result on a second stream, `documents.indexing` (contracts ADRs 0011 and 0012).
+The ingestion service is therefore also a consumer: `python -m
+rag_ingestion.indexing_consumer --once` records those reports as document status,
+as the second step of its scheduled relay workflow (ADR 0032).
+
 ### Why two services and not one
 
 They have opposing load profiles. Ingestion arrives in bursts, tolerates latency, and is write-heavy against a relational store. Retrieval must respond in low single-digit seconds, is read-heavy, and scales with query volume rather than corpus size. Independent deployment and scaling is the justification — not repository count.
