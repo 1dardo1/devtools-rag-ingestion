@@ -256,7 +256,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty-two ADRs, in `docs/adr/`. 512 tests — 407 unit, 105 integration (counted with
+- Thirty-two ADRs, in `docs/adr/`. 543 tests — 427 unit, 116 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
@@ -277,13 +277,18 @@ three requests were run against it and answered `201`, `202` and `200`, and CI o
 The public database holds one test collection, `fastapi-docs`, and three test
 documents from those requests and from checking the deployed contract.
 
+**The indexing-result consumer exists but nothing runs it** (ADR 0032):
+`python -m rag_ingestion.indexing_consumer --once` applies retrieval's reports from
+`documents.indexing`. Its step in the relay workflow is a follow-up pull request, so
+every document still stays `pending`.
+
 **The outbox payload now comes from the contracts package (ADR 0026).**
 `_as_payload` builds `rag_contracts.events.DocumentIngested` and writes it, so an
 event the contract refuses rolls the document back with it. Things this settled,
 and what is still open:
 
 - **`devtools-rag-contracts` is a Git dependency pinned in `[tool.uv.sources]`.**
-  It is pinned **by tag**, `v0.3.0`, which is what contracts ADR 0008 asks for.
+  It is pinned **by tag**, `v0.4.0`, which is what contracts ADR 0008 asks for.
   Never pin `v0.2.0`: it has no `py.typed`, and `mypy --strict` refuses the import.
   To move to a newer release, change the tag and add only the new package's lines
   to `uv.lock`, as the `uv` note above says.
