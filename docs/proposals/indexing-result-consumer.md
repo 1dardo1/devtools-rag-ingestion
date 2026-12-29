@@ -291,6 +291,9 @@ storing, it is a proposal of its own.
 
 ## The Redis command budget (arithmetic, a guess; the Upstash test has not been run)
 
+These figures assume one run every five minutes; the relay's schedule is now every 15
+(ADR 0027), which would divide them by about three.
+
 At one run every five minutes: 12 an hour, 288 a day, about **8,640 a month**.
 
 - **An idle run:** the group check (`XGROUP CREATE`, answered `BUSYGROUP`), one `XREADGROUP` for the

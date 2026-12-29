@@ -1,7 +1,7 @@
 # 30. The relay uses redis-py, the synchronous client, to talk to Redis
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-13
+- **Last revised:** 2026-12-29
 
 ## Context
 
@@ -9,16 +9,20 @@ ADR 0027 chose Upstash's free plan for Redis, with Redis Cloud's free plan as th
 fallback. Upstash offers both the Redis protocol and a REST API. Which of the two
 the relay speaks is the question this record answers.
 
-**This record depends on the Upstash test in ADR 0027, which was run on
-2026-12-12 and 2026-12-13 (corrected 2026-12-13).** The free plan persists data and
-serves `XADD`, `XGROUP CREATE`, `XREADGROUP` and `XACK`, but the test ran in the
-console's command box, **not through `redis-py` over `rediss://`**, so the protocol
-itself is **not yet verified**. A script that uses the relay's own client (`connect`
-in `infrastructure/redis/event_broker.py`) against a free database is the check, and
-this record is not final until it has been run. If Upstash cannot serve the Redis
-protocol on the free plan, the REST path becomes the decision, and this record is
-corrected in place. The chosen client is a dependency of the relay's adapter, not of
-its logic, so that correction touches the adapter and not the relay.
+**This record depended on the Upstash test in ADR 0027, and what the relay needs of it
+has passed (corrected 2026-12-29).** The test of 2026-12-12 and 2026-12-13 showed that
+the free plan persists data and serves `XADD`, `XGROUP CREATE`, `XREADGROUP` and
+`XACK`, but it ran in the console's command box, not through the protocol. On
+2026-12-29 the first manual run of the relay workflow (GitHub Actions run
+52477764288) succeeded over `rediss://` with the relay's own client (`connect` in
+`infrastructure/redis/event_broker.py`): `outcome` ok, `published` 3, `unpublished`
+0, 2.6 s.
+
+- **Settled:** `redis-py` over `rediss://` connects to Upstash's free plan and
+  publishes with `XADD`, which is all the relay sends. The REST path is not needed.
+- **Not settled:** `XGROUP CREATE`, `XREADGROUP` and `XACK` have been run only in
+  Upstash's console, not through `redis-py`. A consumer will need them, and has to
+  prove them.
 
 Ports and adapters are synchronous (ADR 0007 and `CLAUDE.md`), so the relay's
 client has to be synchronous too.
@@ -54,11 +58,9 @@ package to keep up to date, and on its maintainers for security fixes. The cost 
 named here, and is accepted in exchange for not maintaining a protocol
 implementation.
 
-**Negative: the choice is conditional on one check not yet run.** Until the
-protocol check passes, this record rests on an assumption about the transport; the
-broker's behaviour is verified. If the test fails, the record is
-corrected in place to the REST path or to the fallback broker, and the adapter
-changes with it. The port does not.
+**Negative: only the publishing half is proved against Upstash.** The run of
+2026-12-29 sent three events. It says nothing about reading them through consumer
+groups over the protocol.
 
 **Negative: the lockfile is a hazard for this change.** Adding the dependency
 changes `uv.lock`. As `CLAUDE.md` records, a full relock with either `uv` version

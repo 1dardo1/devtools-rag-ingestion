@@ -1,7 +1,7 @@
 # 27. The relay runs as a scheduled command, and its silence is measured by backlog age
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-13 (second revision)
+- **Last revised:** 2026-12-29
 
 ## Context
 
@@ -62,34 +62,45 @@ Redis protocol over TLS**. Results:
   against about 253 billable commands sent, and the cause is unknown.** Once the
   relay runs, compare the chart's total with the relay's own count of commands and
   record the result here.
-- **Not yet verified: the protocol.** The console box proves the server can do all
-  of the above, not that `redis-py` over `rediss://` can. See ADR 0030.
+- **The protocol, for what the relay does, passed on 2026-12-29.** The console box
+  proved the server can do all of the above, not that `redis-py` over `rediss://`
+  can. The first manual run of the workflow sent three events with the relay's own
+  client. That exercises `XADD` only. See ADR 0030.
 
-Whether GitHub emails the owner when a workflow fails depends on Carlos's
-notification settings, and that was not checked.
+Carlos enabled GitHub's emails for failed workflows (2026-12-29). No failed run has
+yet been seen to reach his inbox.
 
-**The workflow exists, but the schedule is not enabled (revised 2026-12-13).**
-`.github/workflows/relay.yml` was added with `workflow_dispatch` only, after Carlos
-approved `docs/proposals/relay-workflow.md`. It runs from a GitHub Environment named
-`relay` that holds `DATABASE_URL` and `REDIS_URL`, uses the owner's database URL
+**The workflow runs every 15 minutes (revised 2026-12-29).**
+`.github/workflows/relay.yml` was first added with `workflow_dispatch` only, after
+Carlos approved `docs/proposals/relay-workflow.md`. It runs from a GitHub Environment
+named `relay` that holds `DATABASE_URL` and `REDIS_URL`, uses the owner's database URL
 (a narrower role is a known cost, not done), passes `--once --alarm-after-minutes
 30`, times out at 10 minutes and queues runs in a `relay` concurrency group without
-cancelling. The cadence chosen is `3-58/5 * * * *`, not `*/5`, to avoid the busiest
-minutes; **it is not in the file yet.** A second pull request adds it after Carlos
-has run the workflow by hand once, after the protocol check of ADR 0030, and once
-the Upstash database exists. Two checks remain Carlos's and are **open, not
-assumed**: whether Neon's free compute allowance tolerates a connection every 5
-minutes (the database no longer idles long enough to suspend), and whether failed
-runs reach his inbox. The 60-day rule is mitigated by a calendar reminder only, with
-no monitor. The steps are in `docs/runbooks/relay-workflow.md`.
+cancelling. The first manual run succeeded on 2026-12-29 (GitHub Actions run
+52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s). The same day Carlos
+approved the schedule, `3-59/15 * * * *`, off the busiest minutes. The 60-day rule is
+mitigated by a calendar reminder only, with no monitor. The steps are in
+`docs/runbooks/relay-workflow.md`.
+
+**Neon's allowance decided the cadence.** Carlos read these in Neon's console on
+2026-12-29: the Free plan gives 100 compute hours and 1 GB of storage per project,
+compute from 0.25 to 2 CU, and 0.04 CU-hours had been used since 1 December. The
+monthly figures below are **estimates, not measurements**. They assume compute at
+0.25 CU and a suspension after 5 idle minutes (ADR 0025), and leave out API traffic.
 
 ## Options considered
 
 ### Where the relay runs
 
-- **A scheduled GitHub Actions workflow running the relay with `--once`, every 5
+- **A scheduled GitHub Actions workflow running the relay with `--once`, every 15
   minutes.** Chosen. In a public repository the minutes cost nothing, and it is
-  still a separate process from the API, as `CLAUDE.md` requires.
+  still a separate process from the API, as `CLAUDE.md` requires. By estimate it
+  uses about 60 of Neon's 100 free CU-hours a month, before API traffic.
+- **The same, every 5 minutes.** Rejected, though it was first chosen. At 0.25 CU it
+  would keep Neon awake nearly all month, about 180 CU-hours by estimate against the
+  free plan's 100.
+- **The same, every 10 minutes.** Rejected. About 94 CU-hours by estimate, which
+  leaves no margin for the API's own traffic.
 - **A Render background worker.** Rejected, and only for one reason: it costs
   about 7 USD a month, and ADR 0025 records the no-payment constraint. It is the
   simplest and most reliable answer, and **if the constraint relaxes it is the
@@ -141,7 +152,7 @@ no monitor. The steps are in `docs/runbooks/relay-workflow.md`.
 `--loop` (keep running). The same code serves both, so changing host rewrites
 nothing.
 
-- `--once` runs from a scheduled workflow every 5 minutes.
+- `--once` runs from a scheduled workflow every 15 minutes.
 - `--loop` is for the local compose stack and for a future always-on host.
 - Secrets for Neon and Upstash live in a GitHub Environment, the
   `relay` Environment, separate from `production`, which `Migrate` uses (ADR 0025).
@@ -182,7 +193,8 @@ decided either.
 move to an always-on host is a change of where `--loop` runs. The measure is the
 harm itself, an event waiting too long, and needs no new channel or table.
 
-**Negative: latency is at least 5 minutes, and the schedule is not a promise.**
+**Negative: an event can wait 15 minutes or more, and the schedule is not a
+promise.**
 GitHub does not guarantee that a scheduled run starts when scheduled. Community
 reports describe delays of hours and skipped runs. Retrieval will see a document
 minutes to hours after it was accepted.
@@ -197,10 +209,12 @@ no alert fires. Only `GET /outbox/backlog` shows it, and someone has to look. A
 free external monitor polling the endpoint would close the hole. **It was not
 evaluated and is not part of this decision.**
 
-**Negative: the alert is slow by design.** The 30-minute threshold has to sit well
-above the 5-minute cadence plus GitHub's delays, or ordinary lateness would fail
-runs. A real outage is therefore noticed at least half an hour late, and a delay
-longer than the threshold is a false alarm.
+**Negative: the age alarm sees less than it seems to.** `--once` drains the outbox
+first and reads the age afterwards. A run that GitHub starts late therefore sends
+the waiting rows and finds nothing old: **lateness alone does not fail it**, even
+beyond the 30-minute threshold, and nothing else reports the delay. A broker that
+refuses fails the run with exit 1, without waiting for the threshold. Exit 3 is left
+for old rows that the drain could not take, such as rows another relay holds locked.
 
 **Negative: the free plan has costs the test found (2026-12-13).** There is **no
 replication** on the free tier: one instance with disk persistence, so a lost
@@ -222,9 +236,9 @@ the repository, and nothing covers the Environment.
 worker is simpler and more reliable than a schedule. This record chooses against
 it because of a constraint, and will be corrected in place if the constraint goes.
 
-**Negative: whether a failed run reaches the owner is not known.** If GitHub's
-notification settings do not email failed runs, the failed run is an alert nobody
-receives.
+**Negative: that a failed run reaches the owner is not proved.** The emails are
+enabled, and no failure has been seen to arrive. For a scheduled run GitHub
+notifies whoever last edited the cron line, as its documentation says.
 
 **Other files.** This record corrects ADR 0016 and ADR 0025 in place. It changes
 no code. The unit's outcome is for `docs/BUILD-PLAN.md` and `CLAUDE.md` to carry
