@@ -98,9 +98,10 @@ def post_document(
 
     **`202`, not `201`.** The document is recorded and nothing more: its status
     is `pending`, and whether it is ever indexed is the retrieval service's
-    business. `201 Created` would claim a finished resource, and a client would
-    be right to read it as "ready". The whole point of the outbox is that this
-    service promises only to have written it down and told somebody.
+    business; this service only records, later, what it reports. `201 Created`
+    would claim a finished resource, and a client would be right to read it as
+    "ready". The whole point of the outbox is that this service promises only to
+    have written it down and told somebody.
 
     `collection_id` is typed `UUID`, so FastAPI refuses a malformed one with a
     `422` before any domain code runs. `CollectionId` then wraps a value that is

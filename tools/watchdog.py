@@ -77,6 +77,13 @@ def backlog_problem(backlog: Any) -> str | None:
     )
 
 
+# A red run is not proof that the relay failed: the workflow has a second step.
+_EITHER_STEP = (
+    " A failed run may come from the indexing consumer step, with events still being"
+    " sent: see `docs/runbooks/relay-workflow.md`, also for how to `XACK` a bad entry."
+)
+
+
 def relay_problem(api: Gh, repository: str, now: datetime) -> str | None:
     """Say whether the Relay schedule is off, or has stopped succeeding."""
     workflow = f"repos/{repository}/actions/workflows/relay.yml"
@@ -86,11 +93,12 @@ def relay_problem(api: Gh, repository: str, now: datetime) -> str | None:
     query = "branch=main&event=schedule&status=success&per_page=1"
     runs = api(f"{workflow}/runs?{query}")["workflow_runs"]
     if not runs:
-        return "The Relay workflow has no successful scheduled run yet."
+        return "The Relay workflow has no successful scheduled run yet." + _EITHER_STEP
     last = datetime.fromisoformat(runs[0]["created_at"])
     if now - last <= MAX_RELAY_SILENCE:
         return None
-    return f"The last successful scheduled Relay run started at {last.isoformat()}."
+    started = f"The last successful scheduled Relay run started at {last.isoformat()}."
+    return started + _EITHER_STEP
 
 
 def activity_problem(api: Gh, repository: str, now: datetime) -> str | None:
