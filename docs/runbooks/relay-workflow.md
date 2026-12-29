@@ -85,12 +85,9 @@ rows and stays green. A green run does not mean the runs are on time.
 ## The 60-day rule
 
 GitHub disables scheduled workflows in a public repository after 60 days without
-repository activity, and the workflow's own runs do not count. Nothing fails when it
-happens. **Set a calendar reminder every 50 days** to look at the workflow's page in
-the Actions tab for a "disabled" banner, and at `GET /outbox/backlog`: an
-`oldest_unpublished_age_seconds` that only grows is the sign. Re-enabling is one
-click, and any commit to `main` resets the clock. This reminder is the only
-mitigation; no monitor is built.
+repository activity. Nothing fails when it happens. The `Watchdog` workflow warns at
+45 days without a commit on `main`, and checks the relay daily
+(`docs/runbooks/watchdog.md`).
 
 Related: a free Upstash database that receives no requests is deleted after about 30
 days (ADR 0027).
