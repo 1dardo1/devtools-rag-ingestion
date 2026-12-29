@@ -36,6 +36,7 @@ _DOCUMENTED_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("post", "/collections/{collection_id}/documents", "202"),
     ("get", "/documents/{document_id}", "200"),
     ("get", "/outbox/backlog", "200"),
+    ("get", "/documents/{document_id}/content", "200"),
 )
 
 # Schema name -> the field names the README shows. A rename in either direction
@@ -152,6 +153,10 @@ class TestTheReadmeStillShowsThem:
             # leading segment will.
             fixed = path.split("{")[0].rstrip("/")
             assert fixed in readme, f"the README no longer mentions {fixed}"
+            # A route below a placeholder shares its leading segment with another
+            # one, so what follows the last placeholder has to appear too.
+            trailing = path.rsplit("}", 1)[1] if "}" in path else ""
+            assert trailing in readme, f"the README no longer mentions {path}"
 
     def test_every_documented_field_appears_in_the_readme(self, readme: str) -> None:
         for _, fields in _DOCUMENTED_FIELDS:

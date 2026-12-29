@@ -256,7 +256,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty-one ADRs, in `docs/adr/`. 425 tests — 340 unit, 85 integration (counted with
+- Thirty-one ADRs, in `docs/adr/`. 491 tests — 391 unit, 100 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
@@ -320,8 +320,9 @@ fails** — only the endpoint shows it.
 **Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **The relay's own client over `rediss://` passed on 2026-12-29** for `XADD`; `XGROUP CREATE`, `XREADGROUP` and `XACK` were run only in Upstash's console (ADR 0030); (2) the **workflow** `.github/workflows/relay.yml`, **approved 2026-12-13**
 (`docs/proposals/relay-workflow.md`, `docs/runbooks/relay-workflow.md`). **The first manual run succeeded on 2026-12-29** (GitHub Actions run 52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s), and **Carlos approved the schedule the same day: every 15 minutes** (`3-59/15 * * * *`), not 5, because of Neon's 100 free compute hours (ADR 0027). Failed-workflow emails are enabled (no failure has yet been seen to arrive) and Neon's limit is checked. **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
-decided), **approved 2026-12-29**: its port, use case and adapter are built and the
-endpoint is pending; the indexing-result consumer
+decided), **approved 2026-12-29 and built**: the port, the use case, the adapter and the
+route (`GET /documents/{document_id}/content`); the corrections to the contracts
+repository's snapshots (its decision 9) are pending; the indexing-result consumer
 (`docs/proposals/indexing-result-consumer.md`, ingestion's side of contracts ADR 0011,
 mechanism decided, event shape not -- it waits on retrieval's Phase 8) is still **not
 approved**; (4) the outbox retention command (below), to be written up as an ADR

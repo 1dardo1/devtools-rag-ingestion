@@ -18,10 +18,11 @@ from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from rag_ingestion.api.dependencies import (
     create_collection,
+    get_document_content,
     get_event_backlog,
     get_ingestion_status,
     ingest_document,
@@ -40,6 +41,7 @@ from rag_ingestion.application.create_collection import (
     CreateCollection,
     CreateCollectionCommand,
 )
+from rag_ingestion.application.get_document_content import GetDocumentContent
 from rag_ingestion.application.get_event_backlog import GetEventBacklog
 from rag_ingestion.application.get_ingestion_status import GetIngestionStatus
 from rag_ingestion.application.ingest_document import (
@@ -138,6 +140,38 @@ def get_document(
     if status is None:
         raise DocumentNotFoundError(document_id)
     return IngestionStatusResponse.of(status)
+
+
+@router.get(
+    "/documents/{document_id}/content",
+    summary="Download a document's stored bytes",
+    response_class=Response,
+    responses={
+        HTTPStatus.OK: {
+            "description": "The document's stored bytes.",
+            "content": {
+                "application/octet-stream": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            },
+        },
+        HTTPStatus.NOT_FOUND: _REFUSAL,
+        HTTPStatus.UNPROCESSABLE_ENTITY: _REFUSAL,
+    },
+)
+def get_content(
+    document_id: UUID,
+    contents: Annotated[GetDocumentContent, Depends(get_document_content)],
+) -> Response:
+    """Return the bytes exactly as submitted, whatever the document's status.
+
+    No JSON, no base64 and no metadata: contracts ADR 0010. The bytes are handed
+    to the response as the use case returned them, so no copy is made here.
+    """
+    content = contents.execute(DocumentId(document_id))
+    if content is None:
+        raise DocumentNotFoundError(document_id)
+    return Response(content=content, media_type="application/octet-stream")
 
 
 @router.get(

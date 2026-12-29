@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from rag_ingestion.api import dependencies
 from rag_ingestion.api.app import create_app
 from rag_ingestion.application.create_collection import CreateCollection
+from rag_ingestion.application.get_document_content import GetDocumentContent
 from rag_ingestion.application.get_event_backlog import GetEventBacklog
 from rag_ingestion.application.get_ingestion_status import GetIngestionStatus
 from rag_ingestion.application.ingest_document import IngestDocument
@@ -96,6 +97,16 @@ class FixedClock:
         return self.instant
 
 
+class InMemoryDocumentContentReader:
+    """Reads the bytes the in-memory repository was handed."""
+
+    def __init__(self, documents: InMemoryDocumentRepository) -> None:
+        self.documents = documents
+
+    def read(self, document_id: DocumentId) -> bytes | None:
+        return self.documents.content.get(document_id)
+
+
 class StubEventBacklog:
     """Answers with whatever the test last put in `waiting`."""
 
@@ -107,7 +118,7 @@ class StubEventBacklog:
 
 
 class Service:
-    """The four use cases over one set of doubles, wired as 4.5 will wire them."""
+    """The five use cases over one set of doubles, wired as 4.5 will wire them."""
 
     def __init__(self, policy: IngestionPolicy | None = None) -> None:
         self.documents = InMemoryDocumentRepository()
@@ -122,6 +133,9 @@ class Service:
         )
         self.create = CreateCollection(collections=self.collections)
         self.status = GetIngestionStatus(documents=self.documents)
+        self.content = GetDocumentContent(
+            contents=InMemoryDocumentContentReader(self.documents)
+        )
         self.outbox = StubEventBacklog()
         self.backlog = GetEventBacklog(
             backlog=self.outbox, clock=FixedClock(INGESTED_AT)
@@ -134,6 +148,9 @@ def _app_for(service: Service) -> FastAPI:
     app.dependency_overrides[dependencies.create_collection] = lambda: service.create
     app.dependency_overrides[dependencies.get_ingestion_status] = lambda: service.status
     app.dependency_overrides[dependencies.get_event_backlog] = lambda: service.backlog
+    app.dependency_overrides[dependencies.get_document_content] = lambda: (
+        service.content
+    )
     return app
 
 
@@ -354,6 +371,54 @@ class TestReportingOnADocument:
         assert response.json()["code"] == "invalid_request"
 
 
+class TestDownloadingADocumentsContent:
+    def test_the_stored_bytes_come_back_exactly(self, client: TestClient) -> None:
+        # A NUL and bytes that are not UTF-8: nothing may decode the body.
+        content = b"\x00\xff\xfe binary \x80 not text"
+        collection_id = _a_collection(client)
+        document_id = client.post(
+            f"/collections/{collection_id}/documents", json=_body(content)
+        ).json()["document_id"]
+
+        response = client.get(f"/documents/{document_id}/content")
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.content == content
+        assert response.headers["content-type"] == "application/octet-stream"
+        assert response.headers["content-length"] == str(len(content))
+
+    def test_an_unknown_document_is_not_found(self, client: TestClient) -> None:
+        document_id = uuid4()
+
+        response = client.get(f"/documents/{document_id}/content")
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert response.json() == {
+            "code": "document_not_found",
+            "detail": f"There is no document {document_id}",
+        }
+
+    def test_a_malformed_document_id_is_unprocessable(self, client: TestClient) -> None:
+        response = client.get("/documents/not-a-uuid/content")
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+        assert response.json()["code"] == "invalid_request"
+
+    def test_the_success_body_is_documented_as_binary_and_nothing_else(
+        self, client: TestClient
+    ) -> None:
+        operation = client.get("/openapi.json").json()["paths"][
+            "/documents/{document_id}/content"
+        ]["get"]
+
+        assert operation["responses"]["200"]["content"] == {
+            "application/octet-stream": {
+                "schema": {"type": "string", "format": "binary"}
+            }
+        }
+        assert set(operation["responses"]) == {"200", "404", "422"}
+
+
 class TestReportingOnTheBacklog:
     """`GET /outbox/backlog`: a measurement of what is waiting, never a verdict."""
 
@@ -417,6 +482,7 @@ class TestTheLayerItself:
             "/collections",
             "/collections/{collection_id}/documents",
             "/documents/{document_id}",
+            "/documents/{document_id}/content",
             "/outbox/backlog",
         }
         # The refusal shape is documented too, not just the happy path.
@@ -480,6 +546,7 @@ class TestTheLayerItself:
             ),
             ("GET", f"/documents/{uuid4()}", None, "GetIngestionStatus"),
             ("GET", "/outbox/backlog", None, "GetEventBacklog"),
+            ("GET", f"/documents/{uuid4()}/content", None, "GetDocumentContent"),
         ],
     )
     def test_the_application_ships_unwired(

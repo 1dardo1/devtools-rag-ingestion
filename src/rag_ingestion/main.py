@@ -40,12 +40,16 @@ from rag_ingestion.api.app import create_app
 from rag_ingestion.api.body_limit import BodySizeLimitMiddleware
 from rag_ingestion.api.request_id import RequestIdMiddleware
 from rag_ingestion.application.create_collection import CreateCollection
+from rag_ingestion.application.get_document_content import GetDocumentContent
 from rag_ingestion.application.get_event_backlog import GetEventBacklog
 from rag_ingestion.application.get_ingestion_status import GetIngestionStatus
 from rag_ingestion.application.ingest_document import IngestDocument
 from rag_ingestion.config import Settings
 from rag_ingestion.infrastructure.postgres.collection_repository import (
     PostgresCollectionRepository,
+)
+from rag_ingestion.infrastructure.postgres.document_content_reader import (
+    PostgresDocumentContentReader,
 )
 from rag_ingestion.infrastructure.postgres.document_repository import (
     PostgresDocumentRepository,
@@ -147,6 +151,11 @@ def build(settings: Settings | None = None) -> FastAPI:
     ) -> GetIngestionStatus:
         return GetIngestionStatus(documents=PostgresDocumentRepository(connection))
 
+    def get_document_content(
+        connection: Annotated[Connection, Depends(unit_of_work)],
+    ) -> GetDocumentContent:
+        return GetDocumentContent(contents=PostgresDocumentContentReader(connection))
+
     def get_event_backlog(
         connection: Annotated[Connection, Depends(unit_of_work)],
     ) -> GetEventBacklog:
@@ -168,5 +177,6 @@ def build(settings: Settings | None = None) -> FastAPI:
     app.dependency_overrides[dependencies.ingest_document] = ingest_document
     app.dependency_overrides[dependencies.create_collection] = create_collection
     app.dependency_overrides[dependencies.get_ingestion_status] = get_ingestion_status
+    app.dependency_overrides[dependencies.get_document_content] = get_document_content
     app.dependency_overrides[dependencies.get_event_backlog] = get_event_backlog
     return app
