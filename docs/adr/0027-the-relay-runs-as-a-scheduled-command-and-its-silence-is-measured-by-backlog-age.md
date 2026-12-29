@@ -231,6 +231,17 @@ month. The fallback's 30 MB is much smaller.
 workflow writes and deletes a test key twice a week (`docs/runbooks/watchdog.md`).
 That this counts as activity is not confirmed by Upstash's documentation.
 
+**A second keep-alive runs outside GitHub (added 2026-12-29),** because the first one
+stops with GitHub's schedules. A Cloudflare Worker on the free plan, with a Cron Trigger
+on Wednesdays and Saturdays, does the same through Upstash's REST API
+(`tools/cloudflare-keepalive/worker.js`, steps in the same runbook). Its costs: a second
+provider holds a token that can run any command on the database; the code is pasted by
+hand, so it can drift from the repository; and a failed run sends no email. Rejected:
+a second GitHub workflow, which fails together with the first; a third-party ping
+service, which would be handed the token; a Worker with a `fetch` handler, which anyone
+could trigger; and an ACL user's narrower REST token, which limits the damage of a leak
+but needs commands typed with a password in the console, and was not tried.
+
 **Negative: a second place for secrets.** Neon and Upstash credentials now sit in
 a GitHub Environment as well as in their providers' consoles and the developer's
 gitignored `.env`. The guard `tests/unit/test_no_secret_is_committed.py` covers
