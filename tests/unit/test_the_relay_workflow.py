@@ -22,7 +22,7 @@ def _code_lines() -> list[str]:
 def test_the_workflow_runs_every_15_minutes_and_by_hand() -> None:
     code = "\n".join(_code_lines())
     assert "workflow_dispatch:" in code
-    assert re.findall(r'cron:\s*"([^"]*)"', code) == ["3-59/15 * * * *"]
+    assert re.findall(r'cron:\s*"([^"]*)"', code) == ["4-59/15 * * * *"]
     assert not re.search(r"^\s*(push|pull_request)\s*:", code, re.MULTILINE)
 
 
