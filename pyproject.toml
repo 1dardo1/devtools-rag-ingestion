@@ -126,8 +126,8 @@ convention = "pep257"
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["src", "tests"]
-mypy_path = "src"
+files = ["src", "tests", "tools"]
+mypy_path = "src:tools"
 warn_unreachable = true
 enable_error_code = [
     "ignore-without-code",
@@ -138,6 +138,8 @@ enable_error_code = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `tools/` holds repository scripts that are not part of the service.
+pythonpath = ["tools"]
 # ADR 0011. The unit suite must stay runnable on a machine with no Docker, so
 # anything that starts a container is marked and can be excluded with
 # `-m "not integration"`. `--strict-markers` turns a typo in a marker name into

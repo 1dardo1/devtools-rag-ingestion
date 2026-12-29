@@ -1,0 +1,68 @@
+# Daily checks that used to be made by hand. docs/runbooks/watchdog.md.
+#
+# A failing check opens or comments on a "[RAG] ..." issue assigned to the owner, which
+# is what sends the email; a passing one closes it. The two cron lines together make one
+# run a day, and only the Monday and Thursday one sends anything to Redis.
+name: Watchdog
+
+on:
+  schedule:
+    - cron: "17 13 * * 0,2,3,5,6"
+    - cron: "17 13 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  # Sees the `relay` environment's secrets and can write nothing on GitHub.
+  keepalive:
+    name: Keep the Redis database in use
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 13 * * 1,4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: relay
+    steps:
+      - if: ${{ github.ref != 'refs/heads/main' }}
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.10"
+      - run: uv sync --locked --no-dev
+      - name: Write and delete the test key
+        run: uv run --no-sync python tools/watchdog.py keepalive
+        env:
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+
+  # Can write issues and sees no secret of ours.
+  report:
+    name: Check and report
+    needs: keepalive
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - if: ${{ github.ref != 'refs/heads/main' }}
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.10"
+      - run: uv sync --locked --no-dev
+      - name: Run the checks and update the issues
+        run: uv run --no-sync python tools/watchdog.py report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEPALIVE_RESULT: ${{ needs.keepalive.result }}

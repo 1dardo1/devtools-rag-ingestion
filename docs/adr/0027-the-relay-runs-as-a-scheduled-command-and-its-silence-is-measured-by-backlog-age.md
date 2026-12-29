@@ -227,6 +227,10 @@ alarm. The usage card disagrees with the chart (above), and the budget margin
 is estimated, not measured, at 17 to 26 thousand of the 500 thousand commands a
 month. The fallback's 30 MB is much smaller.
 
+**Corrected 2026-12-29:** the inactivity deletion now has a mitigation. The `Watchdog`
+workflow writes and deletes a test key twice a week (`docs/runbooks/watchdog.md`).
+That this counts as activity is not confirmed by Upstash's documentation.
+
 **Negative: a second place for secrets.** Neon and Upstash credentials now sit in
 a GitHub Environment as well as in their providers' consoles and the developer's
 gitignored `.env`. The guard `tests/unit/test_no_secret_is_committed.py` covers
