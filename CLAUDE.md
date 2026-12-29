@@ -318,11 +318,13 @@ without repository activity, and **if GitHub stops running the workflow nothing
 fails** — only the endpoint shows it.
 
 **Next, in order:** (1) **The Upstash test is done** (2026-12-12 and 13, ADRs 0027, 0029 and 0030 corrected): persistence, streams and trimming pass, the free plan is 250 MB with no replication and deletes a database idle for about 30 days. **The relay's own client over `rediss://` passed on 2026-12-29** for `XADD`; `XGROUP CREATE`, `XREADGROUP` and `XACK` were run only in Upstash's console (ADR 0030); (2) the **workflow** `.github/workflows/relay.yml`, **approved 2026-12-13**
-(`docs/proposals/relay-workflow.md`, `docs/runbooks/relay-workflow.md`). **The first manual run succeeded on 2026-12-29** (GitHub Actions run 52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s), and **Carlos approved the schedule the same day: every 15 minutes** (`3-59/15 * * * *`), not 5, because of Neon's 100 free compute hours (ADR 0027). Failed-workflow emails are enabled (no failure has yet been seen to arrive) and Neon's limit is checked. **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) two proposals written, **not approved**: the content route
+(`docs/proposals/relay-workflow.md`, `docs/runbooks/relay-workflow.md`). **The first manual run succeeded on 2026-12-29** (GitHub Actions run 52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s), and **Carlos approved the schedule the same day: every 15 minutes** (`3-59/15 * * * *`), not 5, because of Neon's 100 free compute hours (ADR 0027). Failed-workflow emails are enabled (no failure has yet been seen to arrive) and Neon's limit is checked. **Redis and the relay in `compose.yaml` are approved (2026-12-13) and built in a pull request** (`docs/proposals/compose-relay.md`, ADR 0021 corrected); (3) the content route
 (`docs/proposals/content-route.md`, ingestion's side of contracts ADR 0010, which is
-decided) and the indexing-result consumer (`docs/proposals/indexing-result-consumer.md`,
-ingestion's side of contracts ADR 0011, mechanism decided, event shape not -- it waits on
-retrieval's Phase 8); (4) the outbox retention command (below), to be written up as an ADR
+decided), **approved 2026-12-29**: its port, use case and adapter are built and the
+endpoint is pending; the indexing-result consumer
+(`docs/proposals/indexing-result-consumer.md`, ingestion's side of contracts ADR 0011,
+mechanism decided, event shape not -- it waits on retrieval's Phase 8) is still **not
+approved**; (4) the outbox retention command (below), to be written up as an ADR
 first. **Done:** the `GET /outbox/backlog` endpoint, the relay proposal and ADRs 0028 to
 0030, and the relay's whole implementation up to the command: the core, the PostgreSQL
 adapter, the Redis adapter and the command are merged (#60, #62, #66, #67). The retrieval
