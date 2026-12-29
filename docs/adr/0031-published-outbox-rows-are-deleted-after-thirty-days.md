@@ -38,8 +38,15 @@ the full comparison.
 - **A SQL statement run by hand.** Rejected. A step done by hand gets forgotten.
 - **One `DELETE` of everything old, or `TRUNCATE`.** Rejected. The first holds one
   long transaction; the second also removes unpublished events.
+- **SQL straight in the command, with no port.** Rejected. The rule that protects
+  unpublished rows could then only be tested against a real PostgreSQL.
 
 ## Decision
+
+Only three points are accepted in principle: published rows are deleted, after 30
+days, by a separate command. Everything else below is proposed and awaits approval:
+the command's name and options, points 1 to 5, and the rejected options that
+concern them.
 
 A command, `python -m rag_ingestion.outbox_retention --older-than-days 30`, deletes
 rows whose `published_at` is older than the cutoff.

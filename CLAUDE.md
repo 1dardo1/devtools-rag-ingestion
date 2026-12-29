@@ -256,7 +256,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty ADRs, in `docs/adr/`. 425 tests — 340 unit, 85 integration (counted with
+- Thirty-one ADRs, in `docs/adr/`. 425 tests — 340 unit, 85 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
