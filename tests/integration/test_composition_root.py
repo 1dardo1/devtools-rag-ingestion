@@ -9,10 +9,12 @@ import base64
 import hashlib
 from collections.abc import Iterator
 from http import HTTPStatus
+from typing import Literal
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg.rows import TupleRow
 
 from rag_ingestion.api.request_id import HEADER
@@ -280,6 +282,77 @@ class TestTheContentOverHttp:
         assert stored == (digest,)
         assert announced is not None
         assert announced[0]["content_hash"] == digest
+
+
+class TestTheCommitHappensBeforeTheResponse:
+    """A write that fails to commit must not have been acknowledged. ADR 0017.
+
+    FastAPI's default scope for a `yield` dependency runs the code after `yield`
+    once the response is already sent, so a failed commit answered `201` or
+    `202` for a row that did not exist. A deferred constraint trigger fails at
+    `COMMIT` and nowhere earlier, which is the only way to reach that moment.
+    """
+
+    def test_a_collection_whose_commit_fails_is_not_answered_as_created(
+        self, migrated: Connection, postgres_url: str
+    ) -> None:
+        _make_commits_fail(migrated, "collections")
+
+        with _client_that_answers_errors(postgres_url) as client:
+            response = client.post("/collections", json={"name": "never-stored"})
+
+        assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+        assert migrated.execute("SELECT count(*) FROM collections").fetchone() == (0,)
+
+    def test_a_document_whose_commit_fails_is_not_answered_as_accepted(
+        self, migrated: Connection, postgres_url: str
+    ) -> None:
+        with _client_that_answers_errors(postgres_url) as client:
+            collection_id = client.post(
+                "/collections", json={"name": "fastapi-docs"}
+            ).json()["collection_id"]
+            _make_commits_fail(migrated, "documents")
+
+            response = client.post(
+                f"/collections/{collection_id}/documents", json=_document()
+            )
+
+        assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+        assert migrated.execute("SELECT count(*) FROM documents").fetchone() == (0,)
+        assert migrated.execute("SELECT count(*) FROM outbox").fetchone() == (0,)
+
+
+def _client_that_answers_errors(database_url: str) -> TestClient:
+    """The real service, answering `500` as a server would instead of raising."""
+    settings = Settings(database_url=database_url, log_level="INFO")
+    return TestClient(build(settings), raise_server_exceptions=False)
+
+
+def _make_commits_fail(
+    connection: Connection, table: Literal["collections", "documents"]
+) -> None:
+    """Make the `COMMIT` of any transaction that inserts into `table` raise.
+
+    The trigger goes with its table when the fixture downgrades; the function
+    is replaced by whichever test asks next.
+    """
+    connection.execute(
+        """
+        CREATE OR REPLACE FUNCTION fail_the_commit() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'the commit was made to fail';
+        END
+        $$
+        """
+    )
+    connection.execute(
+        sql.SQL(
+            "CREATE CONSTRAINT TRIGGER fail_the_commit AFTER INSERT ON {}"
+            " DEFERRABLE INITIALLY DEFERRED"
+            " FOR EACH ROW EXECUTE FUNCTION fail_the_commit()"
+        ).format(sql.Identifier(table))
+    )
 
 
 class TestTheRequestIdentifier:

@@ -135,6 +135,32 @@ def test_the_row_stays_locked_between_the_read_and_the_write(
         holder.rollback()
 
 
+def test_the_row_stays_locked_after_the_write(
+    migrated: Connection, postgres_url: str
+) -> None:
+    document_id = _stored_document(migrated)
+
+    with (
+        psycopg.connect(postgres_url) as holder,
+        psycopg.connect(postgres_url) as other,
+    ):
+        recorder = PostgresDocumentStatusRecorder(holder)
+        document = recorder.get_for_update(document_id)
+        assert document is not None
+        document.start_processing()
+        document.mark_indexed()
+        recorder.save_status(document)
+
+        # A commit anywhere inside `save_status` would release the lock here.
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            other.execute(
+                "SELECT 1 FROM documents WHERE document_id = %s FOR UPDATE NOWAIT",
+                (document_id.value,),
+            )
+        other.rollback()
+        holder.rollback()
+
+
 def test_a_concurrent_conflicting_report_waits_and_then_loses(
     migrated: Connection, postgres_url: str
 ) -> None:
