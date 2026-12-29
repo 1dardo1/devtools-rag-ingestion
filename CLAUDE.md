@@ -258,7 +258,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty-two ADRs, in `docs/adr/`. 545 tests — 427 unit, 118 integration (counted with
+- Thirty-two ADRs, in `docs/adr/`. 546 tests — 428 unit, 118 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
@@ -279,10 +279,10 @@ three requests were run against it and answered `201`, `202` and `200`, and CI o
 The public database holds one test collection, `fastapi-docs`, and three test
 documents from those requests and from checking the deployed contract.
 
-**The indexing-result consumer exists but nothing runs it** (ADR 0032):
+**The indexing-result consumer runs on the relay's schedule** (ADR 0032):
 `python -m rag_ingestion.indexing_consumer --once` applies retrieval's reports from
-`documents.indexing`. Its step in the relay workflow is a follow-up pull request, so
-every document still stays `pending`.
+`documents.indexing`, as the second step of the relay workflow. Retrieval publishes no
+report yet, so every document still stays `pending`.
 
 **The outbox payload now comes from the contracts package (ADR 0026).**
 `_as_payload` builds `rag_contracts.events.DocumentIngested` and writes it, so an
