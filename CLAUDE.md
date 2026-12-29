@@ -159,7 +159,9 @@ Done so far:
 - **4.5, the composition root.** `config.py` (Pydantic Settings) and `main.py`:
   `transaction_per_request` is the service's entire transaction boundary, and
   `build()` wires all three adapters onto one per-request connection, configures
-  logging and adds the request-id middleware. ADR 0017. **Phase 4's completion
+  logging and adds the request-id middleware. ADR 0017. The
+  commit runs before the response is sent: every provider declares
+  `Depends(unit_of_work, scope="function")`. **Phase 4's completion
   criterion is half met and machine-verified** — posting a document over HTTP
   produces the row *and* its outbox row; the Redis half is 4.3.
 - **The body-size cap.** `api/body_limit.py`: a pure-ASGI middleware added *last*

@@ -118,6 +118,20 @@ there were four.* Each provider depends on
 `unit_of_work`, and FastAPI caches a dependency per request, so the three adapters
 of an ingestion receive the **same** connection.
 
+**The commit happens before the response is sent.** Each of the five providers
+declares `Depends(unit_of_work, scope="function")`, so FastAPI runs the code
+after `yield` when the endpoint has returned and its response has been built, and
+before sending it. A failed commit is therefore the unhandled-error `500`, a
+plain-text body without `X-Request-Id`, and a successful response takes as long
+as its commit. The scope has to be on `Depends(unit_of_work, ...)`; on the
+endpoints' own `Depends` it changes nothing. *Corrected 2026-12-29: this record
+did not say when the commit happened, and under FastAPI's default scope it
+happened after the response, so a write that failed to commit had already been
+answered `201` or `202`.* Committing explicitly, in the endpoints or behind a new
+unit-of-work port, was rejected:
+`docs/proposals/commit-before-response.md`.
+`TestTheCommitHappensBeforeTheResponse` holds the two write routes.
+
 `SystemClock` is the `Clock` port's production implementation: three lines,
 always UTC.
 

@@ -78,6 +78,11 @@ def transaction_per_request(
     The commit is here and nowhere else — no adapter commits, per ADR 0013 — so
     this function is the entire transaction boundary of the service.
 
+    **The commit happens before the response is sent only because each provider
+    depends on this with `scope="function"`.** FastAPI's default for a `yield`
+    dependency runs the code after `yield` once the response has gone, so a
+    failed commit would already have been answered `201` or `202`. ADR 0017.
+
     A `yield` dependency sees an exception raised by the endpoint **even when an
     exception handler has already turned it into a response**; that was verified
     rather than assumed, because without it a request that failed after writing
@@ -130,7 +135,7 @@ def build(settings: Settings | None = None) -> FastAPI:
     unit_of_work = transaction_per_request(resolved.database_url)
 
     def ingest_document(
-        connection: Annotated[Connection, Depends(unit_of_work)],
+        connection: Annotated[Connection, Depends(unit_of_work, scope="function")],
     ) -> IngestDocument:
         # All three adapters on the one connection. This is point 1 above, and
         # it is the only line in the file where getting it wrong is silent.
@@ -142,22 +147,22 @@ def build(settings: Settings | None = None) -> FastAPI:
         )
 
     def create_collection(
-        connection: Annotated[Connection, Depends(unit_of_work)],
+        connection: Annotated[Connection, Depends(unit_of_work, scope="function")],
     ) -> CreateCollection:
         return CreateCollection(collections=PostgresCollectionRepository(connection))
 
     def get_ingestion_status(
-        connection: Annotated[Connection, Depends(unit_of_work)],
+        connection: Annotated[Connection, Depends(unit_of_work, scope="function")],
     ) -> GetIngestionStatus:
         return GetIngestionStatus(documents=PostgresDocumentRepository(connection))
 
     def get_document_content(
-        connection: Annotated[Connection, Depends(unit_of_work)],
+        connection: Annotated[Connection, Depends(unit_of_work, scope="function")],
     ) -> GetDocumentContent:
         return GetDocumentContent(contents=PostgresDocumentContentReader(connection))
 
     def get_event_backlog(
-        connection: Annotated[Connection, Depends(unit_of_work)],
+        connection: Annotated[Connection, Depends(unit_of_work, scope="function")],
     ) -> GetEventBacklog:
         # A read, on the request's own connection like every other provider here.
         # The commit `unit_of_work` ends with is a no-op for a transaction that only
