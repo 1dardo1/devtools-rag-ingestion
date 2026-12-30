@@ -75,6 +75,7 @@ _DOCUMENTED_CODES: tuple[str, ...] = (
     "invalid_source_url",
     "missing_collection_name",
     "invalid_request",
+    "invalid_api_key",
 )
 
 
@@ -122,6 +123,7 @@ class TestTheApiStillHasWhatTheReadmeShows:
         from rag_ingestion.api.error_handling import (
             _REFUSALS,
             DOCUMENT_NOT_FOUND,
+            INVALID_KEY_CODE,
             INVALID_REQUEST,
         )
 
@@ -129,6 +131,7 @@ class TestTheApiStillHasWhatTheReadmeShows:
             body_limit.CODE,
             DOCUMENT_NOT_FOUND,
             INVALID_REQUEST,
+            INVALID_KEY_CODE,
         }
 
         assert set(_DOCUMENTED_CODES) == real, (

@@ -27,6 +27,7 @@ file needs all five at once:
    the body has already lost. ADR 0018.
 """
 
+import logging
 from collections.abc import Callable, Generator
 from typing import Annotated
 
@@ -35,7 +36,7 @@ from fastapi import Depends, FastAPI
 from psycopg.rows import TupleRow
 
 from rag_ingestion import observability
-from rag_ingestion.api import body_limit, dependencies
+from rag_ingestion.api import body_limit, dependencies, write_key
 from rag_ingestion.api.app import create_app
 from rag_ingestion.api.body_limit import BodySizeLimitMiddleware
 from rag_ingestion.api.request_id import RequestIdMiddleware
@@ -61,6 +62,8 @@ from rag_ingestion.infrastructure.postgres.outbox_event_publisher import (
 from rag_ingestion.infrastructure.system_clock import SystemClock
 
 type Connection = psycopg.Connection[TupleRow]
+
+_logger = logging.getLogger(__name__)
 
 
 def transaction_per_request(
@@ -131,6 +134,9 @@ def build(settings: Settings | None = None) -> FastAPI:
     # a lost true one. ADR 0017.
     resolved = settings if settings is not None else Settings()  # type: ignore[call-arg]
     observability.configure(level=resolved.log_level)
+    expected_key = resolved.write_api_key
+    if expected_key is None:
+        _logger.warning("WRITE_API_KEY is not set: anyone can write to this service")
 
     unit_of_work = transaction_per_request(resolved.database_url)
 
@@ -179,6 +185,7 @@ def build(settings: Settings | None = None) -> FastAPI:
     # the body would not be a cap. Held by `test_the_cap_is_the_outermost_middleware`.
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=resolved.max_body_bytes)
+    app.dependency_overrides[write_key.expected_write_key] = lambda: expected_key
     app.dependency_overrides[dependencies.ingest_document] = ingest_document
     app.dependency_overrides[dependencies.create_collection] = create_collection
     app.dependency_overrides[dependencies.get_ingestion_status] = get_ingestion_status

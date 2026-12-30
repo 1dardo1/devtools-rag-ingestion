@@ -38,6 +38,11 @@ services:
       # Neon's *direct* URL, not the pooled one — ADR 0025.
       - key: DATABASE_URL
         sync: false
+      # The key writes need. ADR 0033. **Render asks for a `sync: false` value only
+      # when a Blueprint is first created**, so on the existing service it has to
+      # be added by hand in the dashboard. Until it is, writes stay open.
+      - key: WRITE_API_KEY
+        sync: false
       # The image listens on 8000 and Render routes to `PORT`, whose default is
       # 10000. Telling Render the port is cheaper than changing the image's `CMD`,
       # which the `image` and `compose` CI jobs depend on. `Settings` ignores

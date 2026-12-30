@@ -1,7 +1,7 @@
 # 15. The HTTP layer: FastAPI, base64 content, and per-request use cases
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -201,6 +201,9 @@ against that today, and that 5.1 deploying this behind something is not optional
 > field. `413` is now shared by two refusals — the domain's `document_too_large`
 > and the transport's `request_too_large` — which is exactly the case the field
 > was introduced for.
+
+> **One refusal is the transport's, about who is asking: `401` `invalid_api_key`
+> on the routes that write. See ADR 0033.**
 
 **Negative: three refusals share `409`.** Deliberate, and the `code` field is the
 mitigation, but a client that ignores the body cannot distinguish them.

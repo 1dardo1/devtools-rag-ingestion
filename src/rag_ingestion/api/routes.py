@@ -37,6 +37,7 @@ from rag_ingestion.api.schemas import (
     IngestionStatusResponse,
     OutboxBacklogResponse,
 )
+from rag_ingestion.api.write_key import require_write_key
 from rag_ingestion.application.create_collection import (
     CreateCollection,
     CreateCollectionCommand,
@@ -60,7 +61,9 @@ _REFUSAL = {"model": ErrorResponse}
     "/collections",
     status_code=HTTPStatus.CREATED,
     summary="Create a collection",
+    dependencies=[Depends(require_write_key)],
     responses={
+        HTTPStatus.UNAUTHORIZED: _REFUSAL,
         HTTPStatus.CONFLICT: _REFUSAL,
         HTTPStatus.UNPROCESSABLE_ENTITY: _REFUSAL,
     },
@@ -82,7 +85,9 @@ def post_collection(
     "/collections/{collection_id}/documents",
     status_code=HTTPStatus.ACCEPTED,
     summary="Submit a document for ingestion",
+    dependencies=[Depends(require_write_key)],
     responses={
+        HTTPStatus.UNAUTHORIZED: _REFUSAL,
         HTTPStatus.NOT_FOUND: _REFUSAL,
         HTTPStatus.CONFLICT: _REFUSAL,
         HTTPStatus.REQUEST_ENTITY_TOO_LARGE: _REFUSAL,

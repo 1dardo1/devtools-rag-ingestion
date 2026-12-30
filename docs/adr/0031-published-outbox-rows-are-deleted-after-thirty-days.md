@@ -3,7 +3,7 @@
 - **Status:** Proposed. Carlos accepted three points in principle on 2026-12-12:
   deleting published rows, the 30 days, and a separate command. The rest of this
   record awaits approval. No code follows until then.
-- **Last revised:** 2026-12-29
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -34,7 +34,8 @@ the full comparison.
   investigate a problem. 90 is close to keeping everything.
 - **Run it at the end of each relay run.** Rejected. A retention failure would
   raise the relay's alarm for something unrelated to a waiting event.
-- **An API endpoint.** Rejected. The API is unauthenticated until Phase 13.
+- **An API endpoint.** Rejected. It would be one more thing to protect, and the
+  service's only authentication is the optional write key (ADR 0033).
 - **A SQL statement run by hand.** Rejected. A step done by hand gets forgotten.
 - **One `DELETE` of everything old, or `TRUNCATE`.** Rejected. The first holds one
   long transaction; the second also removes unpublished events.

@@ -6,7 +6,7 @@ it is that **a missing or malformed setting stops the process from starting**
 rather than surfacing as a failure on the first request that needed it.
 """
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +51,18 @@ class Settings(BaseSettings):
     store. ADR 0022, ADR 0027.
     """
 
+    # The parentheses, and the `fmt: skip` that keeps them, are for
+    # `test_no_secret_is_committed`: it reads a bare annotation on a name ending
+    # like this one as an assigned value.
+    # `test_no_key_is_built_in` holds what that leaves unchecked: the default.
+    write_api_key: (SecretStr | None) = None  # fmt: skip
+    """What a caller sends in `X-API-Key` to create anything. **A secret.**
+
+    Unset or blank means writes are open, which is what a laptop, CI and the
+    compose stack want and what a deployment must not have: the service warns
+    about it when it starts. Reads never need it. ADR 0033.
+    """
+
     relay_batch_size: int = Field(default=100, ge=1)
     """How many outbox rows one relay transaction claims. ADR 0028."""
 
@@ -70,3 +82,11 @@ class Settings(BaseSettings):
     if either moves without the other, the same way two other rules in this
     service are held by guards rather than by review.
     """
+
+    @field_validator("write_api_key")
+    @classmethod
+    def _blank_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
+        """Treat a variable declared and left empty as no key at all."""
+        if value is None or not value.get_secret_value().strip():
+            return None
+        return value

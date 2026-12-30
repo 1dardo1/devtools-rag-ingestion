@@ -38,9 +38,10 @@ Two things to know before you try it:
   puts a free service to sleep after 15 idle minutes and Neon suspends its
   database after 5, so a cold request pays for both waking up. It is a cost of
   the free plans, not a fault.
-- **It accepts documents from anyone.** There is no authentication until Phase 13,
-  and Neon's 0.5 GB caps what can be stored. Please do not post anything you would
-  not want kept.
+- **Reading is public; writing needs a key.** Creating a collection or submitting a
+  document takes an `X-API-Key` header once the deployment has `WRITE_API_KEY` set,
+  and until then it is open to anyone. Anything stored can be read by anyone who
+  has its id, so do not post anything you would not want read.
 
 ## What it accepts
 
@@ -50,11 +51,18 @@ it is not storing bytes — [ADR
 0015](docs/adr/0015-the-http-layer.md) records the alternatives that were
 rejected.
 
+**Creating anything needs a key when the service has one.** A service started with
+`WRITE_API_KEY` set answers `401` to a write that does not send it in the
+`X-API-Key` header; without the variable, as on a laptop or in the compose stack,
+writes are open and the header is ignored. Reads never need it.
+[ADR 0033](docs/adr/0033-writes-need-a-key.md).
+
 Create a collection:
 
 ```bash
 curl -X POST http://localhost:8000/collections \
   -H 'Content-Type: application/json' \
+  -H "X-API-Key: $WRITE_API_KEY" \
   -d '{"name": "fastapi-docs"}'
 # 201 {"collection_id": "0b5f…"}
 ```
@@ -64,6 +72,7 @@ Submit a document into it:
 ```bash
 curl -X POST http://localhost:8000/collections/$COLLECTION_ID/documents \
   -H 'Content-Type: application/json' \
+  -H "X-API-Key: $WRITE_API_KEY" \
   -d '{
         "content": "'"$(printf 'FastAPI runs a def endpoint in a threadpool.' | base64 -w0)"'",
         "metadata": {
@@ -134,6 +143,7 @@ to tell them apart:
 
 | status | `code` | meaning |
 |---|---|---|
+| `401` | `invalid_api_key` | a write without the key, or with a wrong one |
 | `404` | `collection_not_found` | no collection with that id |
 | `404` | `document_not_found` | no document with that id |
 | `409` | `duplicate_collection_name` | that name is taken |
