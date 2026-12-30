@@ -1,7 +1,7 @@
 # Runbook: the relay workflow
 
-- **Status:** The workflow runs every 15 minutes and by hand. The first manual run
-  succeeded on 2026-12-29.
+- **Status:** The workflow is scheduled every 15 minutes, which GitHub does not
+  guarantee, and runs by hand. Both of its steps have done real work.
 - **For:** Carlos.
 - **Where it comes from:** `docs/proposals/relay-workflow.md` and ADR 0027.
 - **The file:** `.github/workflows/relay.yml`. It runs, on `main`, in two steps of one
@@ -28,23 +28,32 @@ In the repository on GitHub, Settings, Environments:
    - `REDIS_URL`: the Upstash database's `rediss://` URL.
    The `relay` Environment does not share anything with `production`; enter both.
 
-## 2. Before the first run (done)
+## 2. What has been proved
 
 - The Upstash database exists and `REDIS_URL` is set.
 - The first manual run, 2026-12-29 (GitHub Actions run 52477764288), succeeded over
   `rediss://` with the relay's own client: `outcome` ok, `published` 3, `unpublished`
   0, 2.6 s. It exercises `XADD` only (ADR 0030).
+- The consumer's step read and recorded reports through the same client on 2026-12-30
+  (run 52740145975: `read` 34, `applied` 34, 14.4 s), which exercises the consumer group
+  too.
 
 ## 3. Run it by hand
 
-Actions tab, workflow `Relay`, "Run workflow", branch `main`. Best done with an empty
-outbox or one test document. Read the run's last log line, a JSON object with
-`outcome`, `published`, `unpublished`, `oldest_unpublished_age_seconds` and
-`duration_seconds`. Expect `outcome: ok` and `unpublished: 0`. Then confirm the entry
-in Upstash's console (`XLEN documents.events`).
+Actions tab, workflow `Relay`, "Run workflow", branch `main`. It is safe at any time: runs
+queue and never overlap. Each step ends with one JSON line:
 
-Run it a few times and note `duration_seconds`: it is what would justify changing the
-10-minute timeout.
+- `Run the relay once`: expect `outcome` `ok` and `unpublished` 0. `published` is how many
+  events it sent.
+- `Record indexing reports`: expect `outcome` `ok`. `applied` is how many documents changed
+  status. The other counts are repeats and oddities, and none of them fails the run
+  except `undecodable`.
+
+**To take new documents all the way,** run `Relay`, then the retrieval repository's
+`Consumer` workflow, then `Relay` again: the first sends the events, the second indexes,
+and the third records the results. `GET /documents/{document_id}` then says `indexed` or
+`failed`. For a `failed` one, the `indexing failed` line of the second step holds the
+`reason`.
 
 ## 4. What each exit code means
 
@@ -93,11 +102,12 @@ still waiting.
 
 ```yaml
   schedule:
-    - cron: "3-59/15 * * * *"
+    - cron: "4-59/15 * * * *"
 ```
 
-A schedule runs only from `main`, so it cannot be tested from a branch. After the
-merge, read the first scheduled runs by hand.
+A schedule runs only from `main`, so it cannot be tested from a branch. **GitHub does not
+guarantee schedules:** a run can start late or not at all. `GET /outbox/backlog` says
+whether anything is waiting, and a run by hand always works.
 
 **The alarm and the schedule.** The threshold is 30 minutes, two intervals. `--once`
 reads the age after draining, so a run GitHub delays past the threshold sends the
@@ -109,7 +119,7 @@ rows and stays green. A green run does not mean the runs are on time.
   and 1 GB of storage per project, compute 0.25 to 2 CU, 0.04 CU-hours used since
   1 December. By **estimate**, at 0.25 CU and without API traffic, a month costs about
   180 CU-hours at 5 minutes, 94 at 10 and 60 at 15, so the schedule is 15 (ADR 0027).
-  Look at Neon's usage page some days after the schedule starts and compare.
+  **To do:** look at Neon's usage page some days after the schedule started and compare.
 - **Failed-run emails: enabled on 2026-12-29.** For a scheduled run GitHub notifies
   whoever last edited the cron line, as documented. No failed run has yet been seen
   to arrive. A safe test: run the workflow by hand from a branch other than `main`;

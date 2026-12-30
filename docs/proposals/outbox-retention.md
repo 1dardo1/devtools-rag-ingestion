@@ -2,8 +2,8 @@
 
 - **Status:** Proposed. **Accepted in principle by Carlos, 2026-12-12: delete
   published rows older than 30 days, with a separate command** (decisions 1, 2 and
-  the separate command of 3). Nothing else here is approved. ADR 0031, still
-  Proposed, is its record.
+  the separate command of 3). Nothing else here is approved and nothing is built.
+  ADR 0031, still Proposed, is its record.
 - **Scope:** the one problem ADR 0028 and ADR 0029 name as not covered: **nothing
   ever deletes a published outbox row**, so the `outbox` table grows with every
   event, on a database whose free plan holds 0.5 GB (ADR 0025). ADR 0029 bounds the

@@ -1,11 +1,10 @@
 # Runbook: the ten-minute Upstash stream test
 
-- **Status:** Ready to run. Not yet run against Upstash.
-- **For:** Carlos, who has no Upstash account yet and is new to Redis, so this goes
-  slowly on purpose.
-- **Why it exists:** ADR 0027 chose Upstash's free plan for the relay's Redis and
-  says that choice stands or falls on a test nobody has run. ADR 0029 and ADR 0030
-  depend on the same test.
+- **Status:** **Done**, on 2026-12-12 and 2026-12-13. The results are in ADR 0027. Kept
+  to be repeated if the broker or its plan changes; the rest is as written before the run.
+- **For:** somebody new to Redis, so this goes slowly on purpose.
+- **Why it exists:** ADR 0027 chose Upstash's free plan for the relay's Redis, and that
+  choice stood or fell on this test. ADR 0029 and ADR 0030 depended on it too.
 - **Time:** about ten minutes once the account exists, plus a wait for Part C.
 
 ## What you are finding out

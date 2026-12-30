@@ -13,6 +13,9 @@
 > added here rather than tracked somewhere else. Items added after the original
 > roadmap are marked `[+]` and listed in
 > [Work added to the plan](#work-added-to-the-plan).
+>
+> **Status on 2026-12-30:** everything on the map up to the gate is done, and Phase 13
+> has not started. The map is kept because it explains why the work was ordered as it was.
 
 ---
 
@@ -143,7 +146,7 @@ Anything with **no arrow between it** can be worked on at the same time.
 | **2.1**, **2.2** and **2.3** | The three use cases share the ports but never call each other. |
 | **4.4 HTTP layer** and **4.1 → 4.2 → 4.3** | The web layer talks only to the use cases; the storage chain only to the database. They meet for the first time at 4.5. This is the longest parallel stretch in the repository. |
 | **Phase 5 containers** and **Phase 6 quality** | The integration tests start their own throwaway containers; they do not need the production image to exist. |
-| **7.3 README** and **7.4 ADRs** and **everything** | Neither depends on code. 7.4 is already under way — twenty-five ADRs are written. |
+| **7.3 README** and **7.4 ADRs** and **everything** | Neither depends on code. 7.4 never ends: each new decision adds its record. |
 | **`[+]` migration tool** and **`[+]` logging** and **Phases 1–2** | Both are decisions, not code. Making them while the domain is being written costs nothing and unblocks Phase 4 the moment it starts. |
 
 ## What blocks the most
@@ -203,7 +206,7 @@ Phase 3".
 
 **4.2 — Outbox in one transaction.** The centrepiece. When a document arrives, two things must be recorded: the document itself, and a note saying "tell the rest of the system about this". Both are written in a single all-or-nothing step, so it is impossible to end up having stored a document nobody was ever told about — even if the machine loses power in between.
 
-**4.3 — Relay to Redis.** A separate, independently running program whose only job is to read those notes, announce them, and mark them as sent. Because it is separate, the part that accepts documents keeps working even when the announcement channel is down; the notes simply pile up and go out later. **Where it runs is decided (ADR 0027):** a `--once` command on a scheduled GitHub Actions workflow, with Redis on Upstash's free plan, because Render's free plan has no background process. The same command has a `--loop` mode for the compose stack and for an always-on host if the no-payment constraint ever relaxes.
+**4.3 — Relay to Redis.** A separate, independently running program whose only job is to read those notes, announce them, and mark them as sent. **Done.** Because it is separate, the part that accepts documents keeps working even when the announcement channel is down; the notes simply pile up and go out later. **Where it runs is decided (ADR 0027):** a `--once` command on a scheduled GitHub Actions workflow, with Redis on Upstash's free plan, because Render's free plan has no background process. The same command has a `--loop` mode for the compose stack and for an always-on host if the no-payment constraint ever relaxes.
 
 **4.4 — HTTP layer.** The front door. This is what turns "a program with some recipes" into something you can send a document to over the internet, and it publishes its own instruction manual automatically, so anyone can see what it accepts without asking.
 
@@ -213,9 +216,9 @@ Phase 3".
 
 **4.5 — Composition root.** One single place where all the real pieces are plugged into all the sockets. Having exactly one such place is what makes it possible to swap any piece — a different database, a different message channel — by editing one file instead of hunting through the whole codebase.
 
-> **Done.** `main.py`, recorded in ADR 0017. Posting a document over HTTP now produces a row in `documents` and its row in `outbox`, in one transaction, proved by an integration test rather than by hand — which is half of the phase's completion criterion. The other half is the Redis message, and that is 4.3.
+> **Done.** `main.py`, recorded in ADR 0017. Posting a document over HTTP now produces a row in `documents` and its row in `outbox`, in one transaction, proved by an integration test rather than by hand — which is half of the phase's completion criterion. The other half is the Redis message, which 4.3 sends and CI's `compose` job asserts.
 
-**[+] Body-size cap.** Stop the service spending memory on a request it has already decided to refuse. Today a caller sending half a gigabyte gets told it is too large only after the service has read all of it, which is not a defence. Settled before the Dockerfile because the public address the gate asks for arrives long before the phase that owns hardening. See ADR 0018.
+**[+] Body-size cap.** Stop the service spending memory on a request it has already decided to refuse. **Done.** Before it, a caller sending half a gigabyte was told it was too large only after the service had read all of it, which is not a defence. Settled before the Dockerfile because the public address the gate asks for arrives long before the phase that owns hardening. See ADR 0018.
 
 **5.1 — Dockerfile.** Package the service so it runs identically on any machine, regardless of what is installed there. See ADR 0019. **Proved by CI rather than here:** this environment has a Docker client without a daemon, so a second CI job builds the image *and starts it*, which is the half that would actually have been broken — the `PATH`, the `CMD`, and whether the non-root user can read the virtual environment. ADR 0020.
 
@@ -227,13 +230,13 @@ Phase 3".
 
 **6.3 — Secrets via environment.** Make sure no password, key or connection string is written down anywhere in the repository, and provide an example file showing which ones a deployment needs to supply. **Done, and held by a guard rather than by care:** `.env.example` lists exactly the settings the service reads, and three tests keep it honest — one scans every file that would be in the repository if the working tree were committed, staged or not, for credential shapes, one proves those patterns actually match, and one fails if the example and the settings drift apart. It found a credential-shaped example in `config.py` on its first run. **This unblocked 7.2.** See ADR 0022.
 
-**7.2 — Public deployment.** Put the service on the internet at an address anyone can send a document to. **Done (2026-11-21):** Render runs the image and Neon holds the database, both in Frankfurt, at `https://devtools-rag-ingestion.onrender.com`. The README's three requests answered `201`, `202` and `200` against it. See ADR 0025.
+**7.2 — Public deployment.** Put the service on the internet at an address anyone can send a document to. **Done (2026-11-21):** Render runs the image and Neon holds the database, both in Frankfurt, at `https://devtools-rag-ingestion.onrender.com`. The README's three requests answered `201`, `202` and `200` against it. Writing has needed a key since 2026-12-30 (ADR 0033). See ADR 0025.
 
 **7.3 — README.** Write the explanation someone reads cold, having never seen the repository, and comes away understanding what it does and why it is built this way. **Done.** It now answers the first question a reader has — what the service accepts — with three commands that were executed against a running instance, and a guard holds the routes, fields and refusal codes against the generated OpenAPI in both directions. Writing it found three claims that had quietly stopped being true. See ADR 0023.
 
-**7.4 — ADRs.** Record every non-obvious decision with the alternatives that were rejected and what the choice costs. Already under way — twenty-five are written.
+**7.4 — ADRs.** Record every non-obvious decision with the alternatives that were rejected and what the choice costs. Every decision so far has one, in `docs/adr/`.
 
-**GATE.** A public address that accepts documents, with all checks green. **Passed on 2026-11-21.** The retrieval repository may now be created; before this it was not to be. The rule exists because two half-finished services are worth less than one finished one.
+**GATE.** A public address that accepts documents, with all checks green. **Passed on 2026-11-21**, and the retrieval service has since been built and deployed. The rule exists because two half-finished services are worth less than one finished one.
 
 **Phase 13 — Security hardening.** Limit how fast anyone can hammer the service, check everything arriving from outside, and audit every secret. It comes last because hardening a system whose shape is still changing means doing it twice.
 
@@ -247,7 +250,7 @@ Items the roadmap did not name. None is large; each is cheap now and awkward lat
 |---|---|---|
 | **Migration tool decision** | The roadmap says the database schema changes but names no mechanism for applying those changes repeatably across machines and production. It turned out to sit behind a larger unmade choice — what the adapter talks to PostgreSQL *with* — so both were taken together. **Settled: psycopg 3 with hand-written SQL, migrated by Alembic running `op.execute` and no declared models. See ADR 0010.** Applied: revision `0001` creates the schema, recorded in **ADR 0012**. | ~~Before 4.1~~ done |
 | **Logging and error reporting** | Neither `ROADMAP.md` nor `ARCHITECTURE.md` gives this service an observability story. The relay runs unattended, where silence and success look identical. **The mechanism is settled: the standard library's `logging`, one JSON object per line on stdout. See ADR 0016.** But writing that ADR showed the stated problem is *not* solved by it — a crashed relay and an idle relay both write nothing — so the half that makes silence legible is split out below. | ~~Before 4.5~~ mechanism done |
-| **Making the relay's silence legible** | Split out of the item above once it became clear that error reporting cannot distinguish a relay that stopped from a relay with nothing to do. Needs something that speaks when there is nothing to say. ADR 0016 proposed the API reporting the age of the oldest unpublished outbox row — the relay's liveness read through the database both processes already share, rather than a new channel between them. **Decided in ADR 0027**, with the relay logging the same numbers and failing its run past a threshold. The endpoint (`GET /outbox/backlog`) is built; the relay's log line and its failing exit status wait for 4.3. | ~~Before 4.3~~ decided; endpoint built |
+| **Making the relay's silence legible** | Split out of the item above once it became clear that error reporting cannot distinguish a relay that stopped from a relay with nothing to do. Needs something that speaks when there is nothing to say. ADR 0016 proposed the API reporting the age of the oldest unpublished outbox row — the relay's liveness read through the database both processes already share, rather than a new channel between them. **Decided in ADR 0027**, with the relay logging the same numbers and failing its run past a threshold. The endpoint (`GET /outbox/backlog`), the relay's log line and its failing exit status are all built, and a daily watchdog reads the endpoint. | ~~Before 4.3~~ done |
 | **Body-size cap** | ADR 0015 recorded it as "a real gap rather than a trade-off" and deferred it to Phase 13, where hardening lives. The ordering was wrong: the gate is a **public** URL, which arrives long before that phase, and `uvicorn` turns out to have no body-size option at all, so "at the server" was not available either. **Settled: a pure-ASGI cap in `api/body_limit.py`, the number in `Settings`. See ADR 0018.** | ~~Before the public URL~~ done |
 
 ### A dependency this plan had backwards
@@ -264,6 +267,10 @@ needs is the toolchain that defines the checks, and nothing else. It has been
 moved to Phase 0 as **0.2** and built. See ADR 0008 and the note in
 `ROADMAP.md`.
 
-Two further gaps belong to the other repositories and are recorded here only so they are not lost: the **contracts repository needs its own toolchain scaffold** before Phase 3, and **somebody has to actually collect the corpus** — the roadmap chose what it is but never scheduled gathering it, and the retrieval repository's evaluation phase cannot happen without it.
+Two further gaps belonged to the other repositories, and both are closed: the **contracts
+repository has its own toolchain**, and the **corpus has been collected** and uploaded by a
+program in the retrieval repository.
+
+Work that came after the gate is listed in `ROADMAP.md`, under "After the gate".
 
 To add another item later: put it in the diagram with a `[+]` prefix and a dashed border, add its arrows, write its plain-language paragraph above, and add a row to this table.
