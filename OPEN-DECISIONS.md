@@ -22,20 +22,20 @@ someone has to start it. How and when it should run is not proposed yet.
 
 **Cost of waiting:** low. A row takes about 1 KB (measured on a local PostgreSQL).
 
-## 2. The relay depends on a schedule nobody guarantees
+## 2. The relay's trigger has to be set up in Cloudflare
 
-GitHub does not guarantee that a scheduled run starts on time, or at all. A document
-waits for the next run, and `Relay` can be run by hand. The rejected alternatives are in
-[ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md);
-its paid one, an always-on worker, needs only a change of host.
+GitHub created 3 of the relay's first 121 scheduled runs. A Cloudflare Worker replaces
+that schedule, and **only Carlos can set it up**: `docs/runbooks/relay-workflow.md`,
+section 5. Until then a document waits hours, or for a run by hand, and the watchdog may
+open an issue. Its GitHub token expires after at most a year if it is given a date.
 
 ## 3. Things only a person can check
 
 | Check | Why |
 |---|---|
-| Neon's usage page, some days into the schedule | The estimate is 60 of 100 free compute hours a month. It has not been compared with a real figure. |
+| Neon's usage page, a week after the Cloudflare trigger starts | The estimate is 30 to 60 of 100 free compute hours a month. It has not been compared with a real figure. |
 | That a failed run's email arrives | Emails are enabled. None had been seen to arrive on 2026-12-29. |
-| That the keep-alive requests count for Upstash | It deletes free databases left unused for about 30 days, and does not say which requests count. |
+| That the relay's and the keep-alive's requests count for Upstash | It deletes free databases left unused for about 30 days, and does not say which requests count. |
 | Upstash's command chart against the relay's own count | On 2026-12-13 its usage card disagreed with its chart, and nobody knows why (ADR 0027). |
 
 ---

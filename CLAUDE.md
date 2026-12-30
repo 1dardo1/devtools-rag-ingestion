@@ -122,8 +122,9 @@ scripts.
 - **It publishes and it consumes.** `.github/workflows/relay.yml` runs two commands in
   one job: the relay, which sends the outbox to `documents.events` (ADRs 0027 to 0030),
   then the indexing consumer, which turns retrieval's reports on `documents.indexing`
-  into document status (ADR 0032). It is scheduled every 15 minutes, and **GitHub does
-  not guarantee schedules**: after a load, run it by hand.
+  into document status (ADR 0032). A Cloudflare Worker starts it every 30 minutes
+  (`tools/cloudflare-relay-trigger`, pasted by hand into Cloudflare), because GitHub
+  drops most scheduled runs. After a load, run it by hand.
 - **The whole path has run.** 39 documentation pages were published, indexed by
   retrieval and recorded here as `indexed`.
 - **A daily watchdog** opens an issue when something needs a person

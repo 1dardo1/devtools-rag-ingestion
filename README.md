@@ -142,8 +142,8 @@ person or a probe tells a relay that has stopped from one with nothing to do: a
 stopped relay shows as that number only growing. It always answers `200`, however
 large the number, because it is a measurement and the judgement belongs to whoever
 reads it. It reads the database, so it is deliberately not a health check.
-**On the deployed service the relay is scheduled every 15 minutes, but GitHub does not
-guarantee schedules, so an age somewhat above that is normal.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
+**On the deployed service the relay is started every 30 minutes, so an age up to about
+that is normal.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 
 `library_version` and `source_url` are optional; `source_library` and `doc_type`
 are not, and `doc_type` is one of a fixed list that `/docs` shows. Every refusal answers with the same shape, `{"code", "detail"}`, because
@@ -245,7 +245,7 @@ from `main` only:
 
 | Workflow | When | What it does |
 |---|---|---|
-| [`Relay`](.github/workflows/relay.yml) | Scheduled every 15 minutes, and by hand | Two steps: the relay, then the indexing consumer |
+| [`Relay`](.github/workflows/relay.yml) | Every 30 minutes, started by a Cloudflare Worker; GitHub's own schedule as a fallback; and by hand | Two steps: the relay, then the indexing consumer |
 | [`Watchdog`](.github/workflows/watchdog.yml) | Daily, and by hand | Opens or closes an issue for each thing that needs a person |
 | [`Migrate`](.github/workflows/migrate.yml) | By hand only | `alembic upgrade head` on the deployed database |
 
@@ -273,12 +273,11 @@ status is the alert:
 | 2 | a setting is missing or unusable | the same |
 | 3 | the oldest unsent row is older than `--alarm-after-minutes` (default 30) | not used |
 
-What to do about each is in the [relay runbook](docs/runbooks/relay-workflow.md). GitHub
-does not guarantee that a scheduled run starts on time, or at all; run `Relay` by hand
-when a document should not wait.
+What to do about each is in the [relay runbook](docs/runbooks/relay-workflow.md). Run
+`Relay` by hand when a document should not wait.
 
-**The watchdog** checks that the backlog is under an hour old, that a scheduled relay run
-has succeeded in the last six hours, and that GitHub is not about to disable the
+**The watchdog** checks that the backlog is under an hour old, that a relay run
+has succeeded in the last two hours, and that GitHub is not about to disable the
 schedules for inactivity. Twice a week it also sends a request to the free Redis, which
 its provider deletes when unused. What each issue means is in the [watchdog
 runbook](docs/runbooks/watchdog.md).
@@ -374,8 +373,8 @@ still open.
 
 ## What is not done
 
-- **The relay is not continuous.** A document waits for a scheduled run, and GitHub does
-  not guarantee schedules.
+- **The relay is not continuous.** A document waits for the next run, up to about 30
+  minutes.
   [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 - **A status is only as fresh as the last run.** The retrieval service has to index the
   document and a later run of the consumer has to record it.

@@ -34,6 +34,7 @@ class FakeGitHub:
         if "/issues?" in path:
             return self.case["issues"]
         if "/runs?" in path:
+            assert "event=" not in path  # Cloudflare's runs are not `schedule` runs
             ran = self.case["ran"]
             hours = [] if ran is None else [timedelta(hours=ran)]
             return {"workflow_runs": [{"created_at": str(_NOW - h)} for h in hours]}
@@ -60,8 +61,8 @@ def test_each_check_fails_only_past_its_threshold() -> None:
 
     assert not watchdog.backlog_problem(_backlog(3600))
     assert watchdog.backlog_problem(_backlog(3601))
-    assert not relay(ran=6)
-    assert relay(ran=7)
+    assert not relay(ran=2)
+    assert relay(ran=3)
     assert relay(ran=None)
     assert relay(state="disabled_inactivity")
     assert not activity(44)

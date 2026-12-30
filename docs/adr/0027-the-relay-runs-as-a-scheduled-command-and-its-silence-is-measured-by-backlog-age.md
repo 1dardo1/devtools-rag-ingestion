@@ -1,7 +1,7 @@
 # 27. The relay runs as a scheduled command, and its silence is measured by backlog age
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-29
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -88,7 +88,25 @@ compute from 0.25 to 2 CU, and 0.04 CU-hours had been used since 1 December. The
 monthly figures below are **estimates, not measurements**. They assume compute at
 0.25 CU and a suspension after 5 idle minutes (ADR 0025), and leave out API traffic.
 
+**GitHub dropped most of the schedule (measured 2026-12-30).** From 2026-12-29 09:03 UTC,
+when the schedule reached `main`, to 15:22 UTC the next day, 121 runs were due and **3 were
+created**. The daily watchdog started 7.5 hours late. No run failed: the missing ones were
+never created. Others have reported the same on GitHub's forum since August 2026. So Carlos
+approved a Cloudflare Worker that starts the workflow (below).
+
 ## Options considered
+
+### What starts the workflow
+
+- **A Cloudflare Worker on the free plan, every 30 minutes, through `workflow_dispatch`.**
+  Chosen on 2026-12-30. The job still runs in Actions, so no process or command changes.
+  By estimate it uses about 30 of Neon's 100 CU-hours a month.
+- **GitHub's schedule alone.** Rejected as the only trigger, on the measurement above. It
+  stays as a fallback: it costs nothing, and the `relay` group stops overlaps.
+- **The same Worker every 15 minutes.** Rejected for now. About 60 CU-hours a month by
+  estimate, and at the limit Neon suspends the database, which takes the API down.
+- **cron-job.org.** Rejected. The same token in the hands of one more provider.
+- **Another cron line.** Rejected. It was changed once, on 2026-12-29, with no effect.
 
 ### Where the relay runs
 
@@ -152,7 +170,9 @@ monthly figures below are **estimates, not measurements**. They assume compute a
 `--loop` (keep running). The same code serves both, so changing host rewrites
 nothing.
 
-- `--once` runs from a scheduled workflow every 15 minutes.
+- `--once` runs from a workflow that a Cloudflare Worker starts every 30 minutes
+  (`tools/cloudflare-relay-trigger/worker.js`). GitHub's 15-minute schedule stays as a
+  fallback.
 - `--loop` is for the local compose stack and for a future always-on host.
 - Secrets for Neon and Upstash live in a GitHub Environment, the
   `relay` Environment, separate from `production`, which `Migrate` uses (ADR 0025).
@@ -193,11 +213,14 @@ decided either.
 move to an always-on host is a change of where `--loop` runs. The measure is the
 harm itself, an event waiting too long, and needs no new channel or table.
 
-**Negative: an event can wait 15 minutes or more, and the schedule is not a
-promise.**
-GitHub does not guarantee that a scheduled run starts when scheduled. Community
-reports describe delays of hours and skipped runs. Retrieval will see a document
-minutes to hours after it was accepted.
+**Negative: an event can wait about 30 minutes**, and longer if the trigger stops, when
+only GitHub's schedule is left.
+
+**Negative: Cloudflare holds a GitHub token.** It is limited to this repository and to
+`Actions: write`. Leaked, it could start any workflow that can be started by hand,
+`Migrate` included, or delete runs and their logs; it cannot read secrets or change
+code. It expires, and an expired token fails silently except for the watchdog. The
+Worker's code is pasted by hand, so it can drift from the repository.
 
 **Negative: GitHub disables scheduled workflows in a public repository after 60
 days without repository activity** (GitHub's documentation). A finished project
@@ -231,16 +254,10 @@ month. The fallback's 30 MB is much smaller.
 workflow writes and deletes a test key twice a week (`docs/runbooks/watchdog.md`).
 That this counts as activity is not confirmed by Upstash's documentation.
 
-**A second keep-alive runs outside GitHub (added 2026-12-29),** because the first one
-stops with GitHub's schedules. A Cloudflare Worker on the free plan, with a Cron Trigger
-on Wednesdays and Saturdays, does the same through Upstash's REST API
-(`tools/cloudflare-keepalive/worker.js`, steps in the same runbook). Its costs: a second
-provider holds a token that can run any command on the database; the code is pasted by
-hand, so it can drift from the repository; and a failed run sends no email. Rejected:
-a second GitHub workflow, which fails together with the first; a third-party ping
-service, which would be handed the token; a Worker with a `fetch` handler, which anyone
-could trigger; and an ACL user's narrower REST token, which limits the damage of a leak
-but needs commands typed with a password in the console, and was not tried.
+**The second keep-alive was dropped (2026-12-30), before it was set up.** It was a
+Cloudflare Worker with an Upstash token that could run any command. Every relay run now
+sends Redis a few commands, from the indexing consumer's step (ADR 0032), so it adds
+little. What is lost: a keep-alive that does not depend on GitHub at all.
 
 **Negative: a second place for secrets.** Neon and Upstash credentials now sit in
 a GitHub Environment as well as in their providers' consoles and the developer's
