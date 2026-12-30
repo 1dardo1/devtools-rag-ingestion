@@ -509,7 +509,7 @@ class TestConfiguration:
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/ingestion")
-        monkeypatch.setenv("REDIS_URL", "redis://:x@[bad")
+        monkeypatch.setenv("REDIS_URL", "redis://[bad")
 
         assert relay.main(["--once"], configure_logging=_no_logging) == (
             EXIT_BAD_CONFIGURATION

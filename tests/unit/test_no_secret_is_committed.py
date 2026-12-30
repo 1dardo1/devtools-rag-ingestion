@@ -44,9 +44,14 @@ _FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         # The one that matters most here, because it is the shape of the service's
         # single required setting. `DATABASE_URL` carrying a password is how this
-        # project would leak a credential if it ever did.
+        # project would leak a credential if it ever did. `REDIS_URL` is the other:
+        # `rediss` is its TLS form, which is what Upstash gives, and Redis allows an
+        # empty user. `+psycopg` is SQLAlchemy's way of naming a driver.
         "a connection URL carrying a password",
-        re.compile(r"\b(?:postgres(?:ql)?|redis|amqp|mysql)://[^\s:/@]+:[^\s:/@]+@"),
+        re.compile(
+            r"\b(?:postgres(?:ql)?|rediss?|amqps?|mysql)(?:\+\w+)?"
+            r"://[^\s:/@]*:[^\s/@]+@"
+        ),
     ),
     (
         "a private key block",
@@ -58,7 +63,9 @@ _FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     (
         "a GitHub token",
-        re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36}\b"),
+        # The second form is a fine-grained token, which is what starts the relay
+        # from Cloudflare (ADR 0027).
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}\b|github_pat_[A-Za-z0-9_]{36,})"),
     ),
     (
         "an OpenAI-style API key",
@@ -150,28 +157,47 @@ def test_no_secret_is_committed() -> None:
 def test_the_guard_can_actually_see_a_secret() -> None:
     """Because a guard that matches nothing passes for the wrong reason.
 
-    Every pattern is exercised against a string it must catch. Without this, a
+    Every pattern is exercised against strings it must catch. Without this, a
     typo in a regex would make `test_no_secret_is_committed` pass forever while
     checking nothing — the failure mode that makes a green suite a liar.
     """
     samples = {
         "a connection URL carrying a password": (
-            "postgresql://ingestion:hunter2@db.example.com:5432/ingestion"
+            "postgresql://ingestion:hunter2@db.example.com:5432/ingestion",
+            "postgresql+psycopg://ingestion:hunter2@db.example.com/ingestion",
+            "redis://default:hunter2@redis.example.com:6379",
+            "rediss://default:hunter2@redis.example.com:6379",
+            "rediss://:hunter2@redis.example.com:6379",
         ),
-        "a private key block": "-----BEGIN RSA PRIVATE KEY-----",
-        "an AWS access key id": "AKIAIOSFODNN7EXAMPLE",
-        "a GitHub token": "ghp_" + "a" * 36,
-        "an OpenAI-style API key": "sk-" + "b" * 24,
-        "a secret assigned a value": "POSTGRES_PASSWORD=hunter2",
+        "a private key block": ("-----BEGIN RSA PRIVATE KEY-----",),
+        "an AWS access key id": ("AKIAIOSFODNN7EXAMPLE",),
+        "a GitHub token": (
+            "ghp_" + "a" * 36,
+            "github_pat_" + "a" * 22 + "_" + "b" * 59,
+        ),
+        "an OpenAI-style API key": ("sk-" + "b" * 24,),
+        "a secret assigned a value": ("POSTGRES_PASSWORD=hunter2",),
     }
 
     assert set(samples) == {description for description, _ in _FORBIDDEN}, (
         "a pattern was added or renamed without a sample that proves it matches"
     )
     for description, pattern in _FORBIDDEN:
-        assert pattern.search(samples[description]), (
-            f"the pattern for {description} no longer matches its own example"
-        )
+        for sample in samples[description]:
+            assert pattern.search(sample), (
+                f"the pattern for {description} no longer matches {sample}"
+            )
+
+
+def test_a_url_without_a_password_is_allowed() -> None:
+    """The shapes `.env.example` and `compose.yaml` need must not be refused."""
+    pattern = dict(_FORBIDDEN)["a connection URL carrying a password"]
+    for url in (
+        "postgresql://ingestion@localhost:5432/ingestion",
+        "redis://localhost:6379/0",
+        "rediss://redis.example.com:6379",
+    ):
+        assert not pattern.search(url), url
 
 
 def test_the_example_file_names_every_setting() -> None:

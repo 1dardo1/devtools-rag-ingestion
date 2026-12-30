@@ -98,11 +98,10 @@ A test searches every file for credential-shaped text. **It only finds shapes it
 and it does not read git history. A scanner such as gitleaks does both, and was declined
 twice as one more tool to pin and audit (ADRs 0022 and 0025).
 
-**Its trigger has fired: "the first credential of a shape the guard does not know".** Two
-exist now. `WRITE_API_KEY` is a random string with no recognisable form. And the hosted
-`REDIS_URL` begins with `rediss://`, which the guard's pattern for `redis://` does not
-match (checked on 2026-12-30). Neither is in the repository. Adding `rediss` to the
-pattern is one word; the scanner is the larger choice. **Both wait on Carlos.**
+**Its trigger has fired: "the first credential of a shape the guard does not know".**
+`WRITE_API_KEY` is a random string with no recognisable form, so no pattern can find it.
+The other gaps are closed: the guard now knows `rediss://` URLs and GitHub's fine-grained
+tokens (ADR 0022). **The scanner is still Carlos's choice.**
 
 ### 5.2 Coverage measurement
 
