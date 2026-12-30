@@ -16,10 +16,16 @@ class Settings(BaseSettings):
     `extra="forbid"` so that a misspelled variable is an error rather than a
     setting that silently keeps its default — the failure mode configuration is
     worst at.
+
+    `hide_input_in_errors` because a validation error otherwise quotes the raw
+    values, secrets included, into the traceback of a service that cannot start.
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="forbid"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="forbid",
+        hide_input_in_errors=True,
     )
 
     database_url: str = Field(
@@ -85,8 +91,14 @@ class Settings(BaseSettings):
 
     @field_validator("write_api_key")
     @classmethod
-    def _blank_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
-        """Treat a variable declared and left empty as no key at all."""
-        if value is None or not value.get_secret_value().strip():
+    def _usable_or_unset(cls, value: SecretStr | None) -> SecretStr | None:
+        """Strip the key, take a blank one as none, refuse an unsendable one."""
+        stripped = "" if value is None else value.get_secret_value().strip()
+        if not stripped:
             return None
-        return value
+        # A header cannot be relied on to carry anything else, so such a key
+        # would refuse every write. The message must not quote it.
+        if not (stripped.isascii() and stripped.isprintable()):
+            message = "WRITE_API_KEY must be printable ASCII"
+            raise ValueError(message)
+        return SecretStr(stripped)

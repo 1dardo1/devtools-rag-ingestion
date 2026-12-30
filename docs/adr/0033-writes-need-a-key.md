@@ -34,10 +34,14 @@ time. Otherwise they answer `401` with the code `invalid_api_key`, before the
 route's use case is built and so without opening a database connection.
 
 With `WRITE_API_KEY` unset or blank, writes are open and the service logs a
-warning when it starts.
+warning when it starts. Whitespace around the key is stripped, and a key that is
+not printable ASCII stops the service from starting, because no client could send
+it reliably. Configuration errors do not quote the values they refuse.
 
-The check is a FastAPI dependency declared on each write route, and a test fails
-if a route that is not a read lacks it.
+The check is a FastAPI dependency declared on each write route. A test fails if
+any operation in the application's OpenAPI document that is not a read answers
+anything but `401` without the key; a route left out of that document would
+escape it.
 
 ## Consequences
 
@@ -56,7 +60,7 @@ wrote. Changing it means changing it in the service and in every client at once.
 
 **Negative: the body is read before the key is checked.** FastAPI reads it first,
 so a refused request still costs up to the body cap (ADR 0018), and a body that is
-not JSON answers `422` rather than `401`.
+not JSON answers `422` rather than `401`, and one that is not UTF-8 answers `400`.
 
 **Negative: reads stay public**, so whoever holds a document's identifier can
 still download it.
