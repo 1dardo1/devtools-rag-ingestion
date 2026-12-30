@@ -1,11 +1,10 @@
 # Proposal: serving a document's content, `GET /documents/{document_id}/content`
 
-- **Status:** Approved by Carlos on 2026-12-29. Named in the approval: the narrow port
+- **Status:** **Built, and deployed.** Approved by Carlos on 2026-12-29. Named in the approval: the narrow port
   and the new use case (decisions 1 and 2), no hash header (decision 4, option X) and the
   extension of the README guard test (decision 8). Questions 3 to 5 were not answered.
-  Built so far: the first pull request of "Order of work" (port, use case, PostgreSQL
-  adapter; the port's method is `read`) and the second (endpoint, provider, wiring,
-  OpenAPI declaration, README and guard, integration test). Decision 9 is pending.
+  Both pull requests of "Order of work" are merged; the port's method is `read`.
+  Decision 9, the contracts repository's snapshots, is done there.
 - **Scope:** ingestion's side of `devtools-rag-contracts` ADR 0010, which Carlos
   accepted on 2026-12-12. **The decision to serve the bytes at that route is made
   and is not reopened here.** This proposal settles what that ADR left to

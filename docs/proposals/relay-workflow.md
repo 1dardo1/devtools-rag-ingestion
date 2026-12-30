@@ -1,9 +1,8 @@
 # Proposal: the scheduled workflow that runs the relay
 
 - **Status:** Accepted (Carlos, 2026-12-13), with the answers recorded in "Decisions
-  taken" below. The workflow is added by the first of two pull requests, with
-  `workflow_dispatch` only and no `schedule:` block. The second pull request, later,
-  adds the schedule.
+  taken" below. **Built, and scheduled every 15 minutes**, not the 5 this body proposes
+  (ADR 0027). The workflow now has a second step, the indexing consumer (ADR 0032).
 - **Scope:** one new file, `.github/workflows/relay.yml`, which runs
   `python -m rag_ingestion.relay --once` every 5 minutes (ADR 0027), plus the
   GitHub Environment that holds its two secrets. It builds on ADR 0027, ADR 0028
@@ -19,18 +18,19 @@ Carlos's answers to the questions at the end, in order:
    Carlos creates it and the secrets in GitHub's interface. Not `production`.
 2. **Cadence:** `3-58/5 * * * *`, to be used by the second pull request. This file's
    `*/5` examples are superseded.
-   **Changed on 2026-12-29:** every 15 minutes, `3-59/15 * * * *` (ADR 0027).
+   **Changed on 2026-12-29:** every 15 minutes (ADR 0027). The minutes in force are in
+   `.github/workflows/relay.yml`.
 3. **Database role:** the owner's `DATABASE_URL` for now. A narrower role stays a
    known cost, recorded in ADR 0027.
 4. **Timeout:** 10 minutes.
-5. **Neon's compute allowance:** **open.** Carlos checks it before the schedule is
-   enabled; nothing assumes the free plan tolerates a connection every 5 minutes.
+5. **Neon's compute allowance:** checked on 2026-12-29, and the reason for 15 minutes
+   (ADR 0027).
 6. **Activation:** two pull requests. This one adds the workflow without a schedule.
    The second adds the schedule after Carlos has run it by hand once, after the
    protocol check of ADR 0030 has passed and the Upstash database exists.
-7. **The 60-day rule:** a calendar reminder only. No monitor is built or evaluated.
-8. **Notifications:** **open.** Carlos checks that failed runs reach his inbox; until
-   then the alert is assumed silent.
+7. **The 60-day rule:** a calendar reminder only. **Superseded:** the `Watchdog`
+   workflow warns at 45 days (`docs/runbooks/watchdog.md`).
+8. **Notifications:** enabled on 2026-12-29. No failed run had been seen to arrive then.
 
 The command line is `--once --alarm-after-minutes 30`, and the `relay` concurrency
 group queues and never cancels, as proposed.

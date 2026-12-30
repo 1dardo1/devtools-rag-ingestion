@@ -1,6 +1,6 @@
 # Proposal: commit the transaction before the response is sent
 
-- **Status:** Approved by Carlos on 2026-12-29, all three questions answered yes:
+- **Status:** **Built** (ADR 0017). Approved by Carlos on 2026-12-29, all three questions answered yes:
   `scope="function"` on all five providers, the plain-text `500`, and one pull
   request.
 - **Scope:** `main.py`, one integration test, a correction to ADR 0017.

@@ -1,6 +1,6 @@
 # Proposal: Redis and the relay in the compose stack
 
-- **Status:** Accepted, 2026-12-13. It changes `compose.yaml` and CI, and adds a
+- **Status:** **Built** (ADR 0021). Accepted, 2026-12-13. It changes `compose.yaml` and CI, and adds a
   service that holds a connection string, so `COLLABORATION.md` section 4 required
   Carlos's approval. His answers to the questions below:
   1. image `redis:7`;

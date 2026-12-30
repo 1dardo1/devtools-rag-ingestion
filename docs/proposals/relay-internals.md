@@ -1,6 +1,7 @@
 # Proposal: the relay's internals (ROADMAP 4.3)
 
-- **Status:** Approved by Carlos on 2026-11-26, with the three open questions decided (§4, §5, §7). Implementation still waits for the Upstash test in ADR 0027.
+- **Status:** **Built** (ADRs 0028 to 0030). Approved by Carlos on 2026-11-26, with the
+  three open questions decided (§4, §5, §7).
 - **Scope:** how the relay reads the outbox, publishes to Redis Streams, marks
   rows, retries and bounds the stream. It builds on ADR 0027, which decided where
   the relay runs and how its silence is measured, and does not revisit that.

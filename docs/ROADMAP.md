@@ -2,6 +2,11 @@
 
 Phases run in order. Each leaves the repository in a working, committable state.
 
+**Status on 2026-12-30: phases 0 to 7 are done and the gate is passed.** Phase 13 has
+not started. Work done after the gate is listed under
+[After the gate](#after-the-gate), and what is still open in
+[`OPEN-DECISIONS.md`](../OPEN-DECISIONS.md).
+
 ## Phase 0 — Environment
 
 | # | Unit | Done when |
@@ -51,7 +56,8 @@ value objects come before the entities that contain them.
 **Why before infrastructure:** proves the ports are the right shape before
 committing to any specific technology.
 
-> **Phase 3 happens in `devtools-rag-contracts`.** Return here afterwards.
+> **Phase 3 happens in `devtools-rag-contracts`**, and is done: this service pins its
+> `v0.4.0` (ADR 0026).
 
 ## Phase 4 — Infrastructure
 
@@ -65,6 +71,9 @@ committing to any specific technology.
 
 **Phase complete when:** posting a document over HTTP produces a row in Postgres
 and a message in Redis, verifiable by hand.
+
+> **Met.** CI posts a document over HTTP and asserts its row and its entry on the stream
+> (ADR 0021). On the deployed service the relay is a scheduled command (ADR 0027).
 
 **The outbox is the deliverable, not the plumbing.** It is the most defensible
 piece of engineering in this service.
@@ -109,6 +118,20 @@ piece of engineering in this service.
 
 > **HARD GATE.** The retrieval repository is not created until this phase is
 > complete. **Passed on 2026-11-21.**
+
+## After the gate
+
+Work the original roadmap did not name, all of it built.
+
+| Unit | Recorded in |
+|---|---|
+| `GET /outbox/backlog`: how long the oldest event has waited | ADR 0027 |
+| `GET /documents/{document_id}/content`: the bytes, for retrieval to read | contracts ADR 0010 |
+| The indexing consumer: retrieval's reports become a document's status | ADR 0032, contracts ADRs 0011 and 0012 |
+| The daily watchdog and two Redis keep-alives | ADR 0027, `docs/runbooks/watchdog.md` |
+| A key for every write | ADR 0033 |
+
+Proposed and waiting for approval: deleting sent outbox rows after 30 days (ADR 0031).
 
 ## Later
 
