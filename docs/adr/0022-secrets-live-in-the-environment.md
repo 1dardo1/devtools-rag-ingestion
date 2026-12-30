@@ -1,7 +1,7 @@
 # 22. Secrets live in the environment, and a guard says so
 
 - **Status:** Accepted
-- **Last revised:** 2026-09-13
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -47,6 +47,11 @@ rather than a tour of every credential format in existence: a connection URL
 carrying a password, a private key block, an AWS access key id, a GitHub token, an
 OpenAI-style key, and a secret-named variable assigned an actual value.
 
+**Widened on 2026-12-30.** The URL shape missed `rediss://`, the TLS form Upstash gives,
+a Redis URL with no user, and `postgresql+psycopg://`. The GitHub shape missed
+fine-grained tokens, the kind that now starts the relay (ADR 0027). No credential of
+those shapes had been committed to the working tree; the guard does not read history.
+
 **No placeholder allowance, and that was a decision rather than an oversight.** The
 obvious convenience is to ignore matches whose password reads `PASSWORD` or
 `changeme`. It is also how a scanner gets talked into ignoring the real thing, so
@@ -88,7 +93,7 @@ same password is not.
 which is required, and explaining each. `.gitignore` already had `.env`, `.env.*`
 and `!.env.example`, so it is tracked and the real file is not.
 
-Three tests in `tests/unit/test_no_secret_is_committed.py`:
+Four tests in `tests/unit/test_no_secret_is_committed.py`:
 
 1. **`test_no_secret_is_committed`** scans every text file that would be in the
    repository if the working tree were committed — `--cached --others
@@ -99,6 +104,8 @@ Three tests in `tests/unit/test_no_secret_is_committed.py`:
 3. **`test_the_example_file_names_every_setting`** compares `.env.example` against
    `Settings.model_fields`, because an example that has drifted answers "what does
    a deployment need?" confidently and wrongly.
+4. **`test_a_url_without_a_password_is_allowed`** keeps the first shape from refusing
+   what `.env.example` and `compose.yaml` need.
 
 ### One thing 6.3's wording asks for that is not being delivered literally
 
