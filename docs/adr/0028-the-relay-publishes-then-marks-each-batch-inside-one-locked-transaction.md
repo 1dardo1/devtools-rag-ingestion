@@ -1,7 +1,7 @@
 # 28. The relay publishes then marks each batch inside one locked transaction
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-29
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -144,4 +144,5 @@ earlier. That is harmless for ordering, and it means `published_at` is the end o
 the run and not the instant of each send.
 
 **Not covered here.** The stream's size is bounded in ADR 0029. The outbox table
-in PostgreSQL is not trimmed by this record, so its rows, marked or not, accumulate.
+in PostgreSQL is trimmed by a separate command, ADR 0031, and only while something
+runs it.

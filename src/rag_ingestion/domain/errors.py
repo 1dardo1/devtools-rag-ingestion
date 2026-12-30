@@ -161,10 +161,17 @@ class InconsistentBacklogError(DomainError):
 
 
 class InvalidBatchSizeError(DomainError):
-    """Raised when the relay is asked to take no rows, or fewer than none."""
+    """Raised when a run is asked to take no rows, or fewer than none."""
 
     def __init__(self, value: int) -> None:
-        super().__init__(f"A relay batch must hold at least one row, not {value}")
+        super().__init__(f"A batch must hold at least one row, not {value}")
+
+
+class InvalidRetentionError(DomainError):
+    """Raised when the outbox would keep a sent row for no time, or for less."""
+
+    def __init__(self) -> None:
+        super().__init__("Published outbox rows must be kept for some time")
 
 
 class EventBrokerError(DomainError):

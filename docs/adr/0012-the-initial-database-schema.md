@@ -1,7 +1,7 @@
 # 12. The initial database schema
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -67,7 +67,8 @@ therefore commits to the **envelope** and leaves the payload opaque.
 - **Deleting the row once published.** Rejected: it destroys the audit trail,
   and makes "was this ever published?" a question with no answer. A
   `published_at` that is `NULL` until it is not says the same thing and keeps
-  the record.
+  the record. **Narrowed by ADR 0031:** a published row is kept for 30 days and may
+  then be deleted, because keeping every one would fill the free database.
 - **A UUID primary key.** Rejected: a v4 UUID carries no order, and the relay
   needs to publish oldest-first. An identity `bigint` gives that ordering for
   free.

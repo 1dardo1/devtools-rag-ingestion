@@ -1,7 +1,7 @@
 # 29. The Redis stream is bounded by an approximate count of 100000 messages
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-13
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -85,9 +85,9 @@ and `XADD` fails. If the fallback broker is needed, 100000 events at the estimat
 not fit its 30 MB, so the count must be recomputed before the switch.
 
 **Negative: this record bounds the stream and not the outbox.** The rows in the
-PostgreSQL `outbox` table are not removed by this decision, so the table grows with
-every event whether or not the stream is trimmed. The free database's limit is
-recorded in ADR 0025.
+PostgreSQL `outbox` table are not removed by this decision. ADR 0031 deletes the
+published ones after 30 days, with a command that nothing runs yet. The free
+database's limit is recorded in ADR 0025.
 
 **Positive.** The stream's storage is bounded by one number, and the plan's limit is
 not reached by a stream that no one reads. Publishing keeps working for as long as

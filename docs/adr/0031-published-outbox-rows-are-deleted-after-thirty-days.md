@@ -1,8 +1,7 @@
 # 31. Published outbox rows are deleted after 30 days, by a separate command
 
-- **Status:** Proposed. Carlos accepted three points in principle on 2026-12-12:
-  deleting published rows, the 30 days, and a separate command. The rest of this
-  record awaits approval. No code follows until then.
+- **Status:** Accepted. Carlos accepted three points in principle on 2026-12-12 and
+  the whole record on 2026-12-30.
 - **Last revised:** 2026-12-30
 
 ## Context
@@ -44,11 +43,6 @@ the full comparison.
 
 ## Decision
 
-Only three points are accepted in principle: published rows are deleted, after 30
-days, by a separate command. Everything else below is proposed and awaits approval:
-the command's name and options, points 1 to 5, and the rejected options that
-concern them.
-
 A command, `python -m rag_ingestion.outbox_retention --older-than-days 30`, deletes
 rows whose `published_at` is older than the cutoff.
 
@@ -57,7 +51,9 @@ rows whose `published_at` is older than the cutoff.
 2. The cutoff is computed from the `Clock` port (ADR 0009) and compared with
    `published_at`, not `occurred_at`.
 3. It deletes in batches of 1000 (a guess), and the command commits each batch. The
-   adapter never commits (ADR 0013).
+   adapter never commits (ADR 0013). A batch locks its rows with `FOR UPDATE SKIP
+   LOCKED`, so two runs at once take different rows, and a row that someone is
+   marking as unsent is left alone.
 4. A port, `OutboxRetention`, and a use case, `PruneOutbox`, so that rule 1 is also
    tested with an in-memory fake.
 5. `--dry-run` reports what would be deleted. Each run writes one JSON log line
@@ -84,6 +80,6 @@ decided, someone has to start it.
 
 **Positive.** The table's size settles at about the daily event rate times 30 KB.
 
-**When this is accepted,** ADR 0012's paragraph that rejects deleting published
-rows, and the consequences of ADRs 0028 and 0029 that call the outbox unbounded,
-are corrected in place (ADR 0001).
+ADR 0012's paragraph that rejects deleting published rows, and the consequences of
+ADRs 0028 and 0029 that call the outbox unbounded, were corrected in place when this
+was accepted (ADR 0001).

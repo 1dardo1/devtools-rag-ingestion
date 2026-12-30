@@ -254,12 +254,17 @@ to the `documents.events` stream, marks it as sent, and exits. `--loop` keeps ru
 instead, as in the compose stack. A row may be sent twice after a failure, never skipped,
 so whoever reads the stream has to tolerate repeats.
 
+**The outbox cleanup**, `python -m rag_ingestion.outbox_retention`, deletes rows sent more
+than 30 days ago and never an unsent one. `--dry-run` only counts them. It needs
+`DATABASE_URL` alone.
+
 **The indexing consumer**, `python -m rag_ingestion.indexing_consumer --once`, reads
 the reports the retrieval service publishes to `documents.indexing` and sets each
 document to `indexed` or `failed`. The first report about a document wins, and a repeat
 changes nothing. The reason of a failure is in the consumer's log, not in the API.
 
-Each writes one JSON line per run with an `outcome`, and its exit status is the alert:
+The relay and the consumer each write one JSON line per run with an `outcome`, and the exit
+status is the alert:
 
 | Exit | Relay | Indexing consumer |
 |---|---|---|
@@ -338,6 +343,7 @@ src/rag_ingestion/
   main.py          wires the API
   relay.py         wires the relay command
   indexing_consumer.py  wires the indexing consumer command
+  outbox_retention.py   wires the outbox cleanup command
   config.py        settings, read from the environment
   observability.py JSON logging, one object per line on stdout
 ```
@@ -374,7 +380,8 @@ still open.
 - **A status is only as fresh as the last run.** The retrieval service has to index the
   document and a later run of the consumer has to record it.
   [ADR 0032](docs/adr/0032-indexing-reports-are-recorded-through-a-narrow-locking-port.md).
-- **Sent outbox rows are never deleted.** A cleanup after 30 days is proposed in
+- **Nothing deletes sent outbox rows by itself.** The cleanup command exists, and no
+  schedule runs it.
   [ADR 0031](docs/adr/0031-published-outbox-rows-are-deleted-after-thirty-days.md).
 - **There is no rate limit.** Security hardening is a later phase.
 - **There is no health endpoint.** The health checks probe `/openapi.json`, which cannot
