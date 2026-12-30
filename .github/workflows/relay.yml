@@ -2,11 +2,12 @@
 # what retrieval reports about indexing (ADR 0032), in a second step of the same job.
 # Each step runs even if the other failed, and the job fails if either did.
 #
-# Runs every 15 minutes, and by hand from the Actions tab. Not every 5: by estimate that
-# keeps Neon's compute awake nearly all month, about 180 CU-hours against the free
-# plan's 100; 15 minutes is about 60, API traffic not counted (ADR 0027). The minutes
-# (4, 19, 34, 49) avoid the busiest instants of the hour. GitHub does not promise that
-# a scheduled run starts on time, and runs a schedule from `main` only.
+# A Cloudflare Worker starts it every 30 minutes, at 6 and 36, through
+# `workflow_dispatch` (tools/cloudflare-relay-trigger). The schedule below is the
+# fallback: GitHub created 3 of its first 121 runs. If GitHub kept to it, the Worker's
+# runs would fall two minutes after two of these, while Neon is still awake, so the cost
+# stays near the 60 CU-hours a month estimated for 15 minutes, of 100 free (ADR 0027).
+# A schedule runs from `main` only.
 #
 # The commands decide whether the run is green. Their exit status is the alert. The
 # relay's:

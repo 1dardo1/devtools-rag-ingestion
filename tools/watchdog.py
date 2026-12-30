@@ -19,9 +19,9 @@ from redis import Redis
 BACKLOG_URL = "https://devtools-rag-ingestion.onrender.com/outbox/backlog"
 BACKLOG_ATTEMPTS = 3
 MAX_BACKLOG_AGE_SECONDS = 3600
-# The schedule asks for a run every 15 minutes. GitHub delays and drops runs, so only
-# hours without one say that something is wrong.
-MAX_RELAY_SILENCE = timedelta(hours=6)
+# Cloudflare starts a run every 30 minutes (ADR 0027): this is four in a row missed.
+# GitHub's own schedule still starts a few, so a longer limit could hide a dead trigger.
+MAX_RELAY_SILENCE = timedelta(hours=2)
 # GitHub disables schedules after 60 days without repository activity.
 MAX_QUIET_DAYS = 45
 # Never `documents.events`: that is the stream the services use.
@@ -85,20 +85,22 @@ _EITHER_STEP = (
 
 
 def relay_problem(api: Gh, repository: str, now: datetime) -> str | None:
-    """Say whether the Relay schedule is off, or has stopped succeeding."""
+    """Say whether the Relay workflow is off, or has stopped succeeding."""
     workflow = f"repos/{repository}/actions/workflows/relay.yml"
     state = api(workflow)["state"]
     if state != "active":
         return f"The Relay workflow is `{state}`. Enable it in the Actions tab."
-    query = "branch=main&event=schedule&status=success&per_page=1"
+    # Any event: Cloudflare's runs and a person's are both `workflow_dispatch`.
+    query = "branch=main&status=success&per_page=1"
     runs = api(f"{workflow}/runs?{query}")["workflow_runs"]
     if not runs:
-        return "The Relay workflow has no successful scheduled run yet." + _EITHER_STEP
+        return "The Relay workflow has no successful run yet." + _EITHER_STEP
     last = datetime.fromisoformat(runs[0]["created_at"])
     if now - last <= MAX_RELAY_SILENCE:
         return None
-    started = f"The last successful scheduled Relay run started at {last.isoformat()}."
-    return started + _EITHER_STEP
+    started = f"The last successful Relay run started at {last.isoformat()}."
+    trigger = " Check the Cloudflare trigger and its token too."
+    return started + trigger + _EITHER_STEP
 
 
 def activity_problem(api: Gh, repository: str, now: datetime) -> str | None:

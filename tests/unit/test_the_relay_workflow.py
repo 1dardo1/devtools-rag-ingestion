@@ -3,7 +3,7 @@
 The workflow cannot run in a unit test, and the project has no YAML dependency, so
 these read the text. They hold the three things the approved proposal made rules
 and that a later edit could undo without any test noticing: the schedule is every
-15 minutes and nothing else starts the job on its own, the job reads its credentials
+15 minutes and no push starts the job, the job reads its credentials
 from the `relay` Environment, and every action is pinned to a commit.
 """
 
@@ -24,6 +24,13 @@ def test_the_workflow_runs_every_15_minutes_and_by_hand() -> None:
     assert "workflow_dispatch:" in code
     assert re.findall(r'cron:\s*"([^"]*)"', code) == ["4-59/15 * * * *"]
     assert not re.search(r"^\s*(push|pull_request)\s*:", code, re.MULTILINE)
+
+
+def test_the_cloudflare_trigger_starts_this_workflow_and_no_web_request_can() -> None:
+    worker = _WORKFLOW.parents[2] / "tools" / "cloudflare-relay-trigger" / "worker.js"
+    code = worker.read_text(encoding="utf-8")
+    assert f"/actions/workflows/{_WORKFLOW.name}/dispatches" in code
+    assert re.findall(r"^  async (\w+)\(", code, re.MULTILINE) == ["scheduled"]
 
 
 def test_the_job_runs_in_the_relay_environment() -> None:

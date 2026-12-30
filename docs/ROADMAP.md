@@ -128,7 +128,7 @@ Work the original roadmap did not name, all of it built.
 | `GET /outbox/backlog`: how long the oldest event has waited | ADR 0027 |
 | `GET /documents/{document_id}/content`: the bytes, for retrieval to read | contracts ADR 0010 |
 | The indexing consumer: retrieval's reports become a document's status | ADR 0032, contracts ADRs 0011 and 0012 |
-| The daily watchdog and two Redis keep-alives | ADR 0027, `docs/runbooks/watchdog.md` |
+| The daily watchdog, its Redis keep-alive and the Cloudflare trigger of the relay | ADR 0027, `docs/runbooks/watchdog.md` |
 | A key for every write | ADR 0033 |
 | A command that deletes outbox rows sent more than 30 days ago, not scheduled | ADR 0031 |
 

@@ -87,7 +87,8 @@ ADR 0027 chose the cadence. Three facts about GitHub's schedule shape the rest:
 **Rejected: an external scheduler calling `workflow_dispatch` through the API.** It
 is steadier than GitHub's own cron, but it needs a second account and a token able
 to start workflows, which is a new secret and a new dependency for a gain nobody
-has measured.
+has measured. **Reversed on 2026-12-30:** the gain was measured, and Carlos approved it
+(ADR 0027).
 
 ### 2. One run at a time: a `concurrency` group that queues, never cancels (needs approval)
 

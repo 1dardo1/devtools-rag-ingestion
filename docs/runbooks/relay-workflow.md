@@ -1,7 +1,7 @@
 # Runbook: the relay workflow
 
-- **Status:** The workflow is scheduled every 15 minutes, which GitHub does not
-  guarantee, and runs by hand. Both of its steps have done real work.
+- **Status:** Both steps of the workflow have done real work. The Cloudflare trigger of
+  section 5 is written and **not yet set up or tried on an account**.
 - **For:** Carlos.
 - **Where it comes from:** `docs/proposals/relay-workflow.md` and ADR 0027.
 - **The file:** `.github/workflows/relay.yml`. It runs, on `main`, in two steps of one
@@ -98,28 +98,75 @@ It answers `1`. The report is then never applied, so its document, if the entry 
 one, stays `pending`. `XPENDING documents.indexing ingestion - + 10` lists what is
 still waiting.
 
-## 5. The schedule
+## 5. What starts it
 
-```yaml
-  schedule:
-    - cron: "4-59/15 * * * *"
-```
+**A Cloudflare Worker, every 30 minutes**, at minutes 6 and 36:
+`tools/cloudflare-relay-trigger/worker.js` asks GitHub to run the workflow. GitHub's own
+schedule stays in the file as a fallback, but it created only 3 of its first 121 runs
+(ADR 0027). `GET /outbox/backlog` says whether anything is waiting, and a run by hand
+always works.
 
-A schedule runs only from `main`, so it cannot be tested from a branch. **GitHub does not
-guarantee schedules:** a run can start late or not at all. `GET /outbox/backlog` says
-whether anything is waiting, and a run by hand always works.
+**The repository file is not deployed automatically:** after it changes, paste it again.
 
-**The alarm and the schedule.** The threshold is 30 minutes, two intervals. `--once`
-reads the age after draining, so a run GitHub delays past the threshold sends the
-rows and stays green. A green run does not mean the runs are on time.
+### Create the GitHub token
+
+It can start, cancel and delete workflow runs of this one repository, `Migrate`
+included. It cannot read the secrets or change code.
+
+1. Open
+   <https://github.com/settings/personal-access-tokens/new?name=relay-trigger&target_name=1dardo1&expires_in=365&actions=write>.
+   It fills in the name, the expiry (a year) and the permission. If the page is empty, go
+   to Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate
+   new token, and fill them in.
+2. **Repository access**: "Only select repositories", and choose
+   `devtools-rag-ingestion` alone.
+3. **Permissions**: check that `Actions` says **Read and write**. GitHub adds `Metadata`,
+   read-only. Nothing else.
+4. **Generate token** and leave the page open: it is shown once. Put a reminder in the
+   calendar a week before it expires.
+
+### Create the Worker
+
+1. At `dash.cloudflare.com`: **Workers & Pages**, **Create application**, **Start with
+   Hello World**. Name it `relay-trigger` and **Deploy**. Do not accept a paid plan.
+2. **Edit code**. Delete everything, paste the whole of `worker.js`, **Deploy**. The
+   preview may complain that there is no `fetch` handler: that is intended.
+3. **Settings**, **Domains & Routes**: disable the `workers.dev` route and the Preview
+   URLs. A scheduled Worker needs no address.
+4. **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name
+   `GITHUB_TOKEN`, paste the token, **Deploy**. It goes nowhere else.
+5. **Settings**, **Triggers**, **Cron Triggers**, add `6,36 * * * *`. Cloudflare uses UTC
+   and a change takes up to 15 minutes to apply.
+
+**Check it:** after the next minute 6 or 36, the Actions tab shows a new `Relay` run,
+started by hand as far as GitHub can tell (`workflow_dispatch`), and it is green. The
+Worker's **Settings**, **Trigger Events**, **View events** shows a success.
+
+### When the trigger fails
+
+The Worker's logs show one of these. Nothing sends an email: the watchdog opens an issue
+once no run has succeeded for 2 hours, when it next runs.
+
+| Message | What to do |
+|---|---|
+| `the GITHUB_TOKEN secret is missing` | Check the secret's name, then **Deploy**. |
+| `GitHub answered HTTP 401` | The token expired or was revoked. Make a new one and replace the secret. |
+| `HTTP 403` or `HTTP 404` | The token lacks `Actions: write`, or does not include this repository. |
+| `HTTP 422` | Check in the Actions tab that `Relay` is enabled. |
+| `no reply from GitHub`, or another number | Usually passes by itself. See githubstatus.com. |
+
+**To undo it,** delete the Worker and revoke the token. GitHub's schedule goes on as before.
+
+**The alarm.** The threshold is 30 minutes. `--once` reads the age after draining, so a
+late run sends the rows and stays green. A green run does not mean the runs are on time.
 
 ## Checks
 
 - **Neon's compute allowance: checked on 2026-12-29.** Free plan, 100 compute hours
   and 1 GB of storage per project, compute 0.25 to 2 CU, 0.04 CU-hours used since
   1 December. By **estimate**, at 0.25 CU and without API traffic, a month costs about
-  180 CU-hours at 5 minutes, 94 at 10 and 60 at 15, so the schedule is 15 (ADR 0027).
-  **To do:** look at Neon's usage page some days after the schedule started and compare.
+  60 CU-hours at 15 minutes and 30 at 30 (ADR 0027). **To do:** look at Neon's usage page
+  a week after the trigger starts and compare.
 - **Failed-run emails: enabled on 2026-12-29.** For a scheduled run GitHub notifies
   whoever last edited the cron line, as documented. No failed run has yet been seen
   to arrive. A safe test: run the workflow by hand from a branch other than `main`;
@@ -128,7 +175,8 @@ rows and stays green. A green run does not mean the runs are on time.
 ## The 60-day rule
 
 GitHub disables scheduled workflows in a public repository after 60 days without
-repository activity. Nothing fails when it happens. The `Watchdog` workflow warns at
+repository activity. Nothing fails when it happens, and the Cloudflare trigger would
+probably be refused too, since the workflow itself is disabled (not confirmed). The `Watchdog` workflow warns at
 45 days without a commit on `main`, and checks the relay daily
 (`docs/runbooks/watchdog.md`).
 
