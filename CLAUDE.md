@@ -259,7 +259,7 @@ Done so far:
   that touches the lockfile. Measured with 0.11.32 (this container's) and 0.12.10
   (CI's); both do it. So add only the lines the change needs and check with
   `uv sync --locked`.
-- Thirty-two ADRs, in `docs/adr/`. 546 tests — 428 unit, 118 integration (counted with
+- Thirty-three ADRs, in `docs/adr/`. 580 tests — 462 unit, 118 integration (counted with
   `uv run pytest --collect-only -q`, and `-m integration` / `-m "not integration"`
   for the split; they collected without error on Python 3.14.6).
 
@@ -346,8 +346,8 @@ credential is a PostgreSQL URL with a password, which the existing guard matches
 The new trigger is the first credential of a shape the guard does not know.
 
 **Known costs, all in ADR 0025:** two cold starts in a row (Render sleeps after 15
-idle minutes, Neon after 5); an unauthenticated public write endpoint until Phase 13,
-bounded by Neon's 0.5 GB; a health check that cannot see a wrong `DATABASE_URL`; and
+idle minutes, Neon after 5); writes need `X-API-Key` only once `WRITE_API_KEY` is set
+on the service (ADR 0033), and until then anyone can post, bounded by Neon's 0.5 GB; a health check that cannot see a wrong `DATABASE_URL`; and
 the relay at 4.3 will not fit Render's free plan, which ADR 0027 answers with a
 scheduled command.
 

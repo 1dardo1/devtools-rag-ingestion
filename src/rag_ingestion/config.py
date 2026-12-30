@@ -6,7 +6,7 @@ it is that **a missing or malformed setting stops the process from starting**
 rather than surfacing as a failure on the first request that needed it.
 """
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,10 +16,16 @@ class Settings(BaseSettings):
     `extra="forbid"` so that a misspelled variable is an error rather than a
     setting that silently keeps its default — the failure mode configuration is
     worst at.
+
+    `hide_input_in_errors` because a validation error otherwise quotes the raw
+    values, secrets included, into the traceback of a service that cannot start.
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="forbid"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="forbid",
+        hide_input_in_errors=True,
     )
 
     database_url: str = Field(
@@ -51,6 +57,18 @@ class Settings(BaseSettings):
     store. ADR 0022, ADR 0027.
     """
 
+    # The parentheses, and the `fmt: skip` that keeps them, are for
+    # `test_no_secret_is_committed`: it reads a bare annotation on a name ending
+    # like this one as an assigned value.
+    # `test_no_key_is_built_in` holds what that leaves unchecked: the default.
+    write_api_key: (SecretStr | None) = None  # fmt: skip
+    """What a caller sends in `X-API-Key` to create anything. **A secret.**
+
+    Unset or blank means writes are open, which is what a laptop, CI and the
+    compose stack want and what a deployment must not have: the service warns
+    about it when it starts. Reads never need it. ADR 0033.
+    """
+
     relay_batch_size: int = Field(default=100, ge=1)
     """How many outbox rows one relay transaction claims. ADR 0028."""
 
@@ -70,3 +88,17 @@ class Settings(BaseSettings):
     if either moves without the other, the same way two other rules in this
     service are held by guards rather than by review.
     """
+
+    @field_validator("write_api_key")
+    @classmethod
+    def _usable_or_unset(cls, value: SecretStr | None) -> SecretStr | None:
+        """Strip the key, take a blank one as none, refuse an unsendable one."""
+        stripped = "" if value is None else value.get_secret_value().strip()
+        if not stripped:
+            return None
+        # A header cannot be relied on to carry anything else, so such a key
+        # would refuse every write. The message must not quote it.
+        if not (stripped.isascii() and stripped.isprintable()):
+            message = "WRITE_API_KEY must be printable ASCII"
+            raise ValueError(message)
+        return SecretStr(stripped)

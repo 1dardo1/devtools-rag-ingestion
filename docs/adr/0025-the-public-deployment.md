@@ -1,7 +1,7 @@
 # 25. The public deployment: Render for compute, Neon for PostgreSQL
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-30
 
 ## Context
 
@@ -174,12 +174,13 @@ and after 5 Neon suspends the database. The first request after a quiet spell ca
 take close to a minute. A keep-alive pinger was rejected: it would hide the
 trade-off instead of stating it, and the README will state it.
 
-**Negative: an unauthenticated public write endpoint until Phase 13.** Anyone can
-post documents. The damage is bounded. 0.5 GB holds roughly a hundred documents
-at the domain's 5 MiB limit, after which Neon refuses writes. Neither account is
-meant to carry a card, so the worst case costs nothing. Phase 13 is rate limiting,
-and it comes after the retrieval service, so this window is long. That is an
-accepted risk, chosen over delaying the gate.
+**Negative: a public service, and Phase 13 is far off.** Writes need a key
+(ADR 0033), but only once `WRITE_API_KEY` is set on the service; until then anyone
+can post documents, bounded by Neon's 0.5 GB, which holds roughly a hundred
+documents at the domain's 5 MiB limit before writes are refused. Reads are public,
+and nothing limits the rate of requests. Neither account is meant to carry a card,
+so the worst case costs nothing. Phase 13 is rate limiting, and it comes after the
+retrieval service. That is an accepted risk, chosen over delaying the gate.
 
 **Negative: the relay will not fit.** Render's free plan covers web services only;
 background workers start on a paid instance. So 4.3 reopens the platform question.

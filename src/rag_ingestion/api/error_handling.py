@@ -20,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from rag_ingestion.api.schemas import ErrorResponse
+from rag_ingestion.api.write_key import WriteKeyRefusedError
 from rag_ingestion.domain.errors import (
     CollectionFullError,
     CollectionNotFoundError,
@@ -79,6 +80,9 @@ INVALID_REQUEST = "invalid_request"
 # it still answers in the same shape as every other refusal.
 DOCUMENT_NOT_FOUND = "document_not_found"
 
+# The transport's refusal, not the domain's: who may write. ADR 0033.
+INVALID_KEY_CODE = "invalid_api_key"
+
 
 class DocumentNotFoundError(Exception):
     """Raised by the HTTP layer when a document lookup comes back empty.
@@ -95,7 +99,12 @@ class DocumentNotFoundError(Exception):
 
 def register(app: FastAPI) -> None:
     """Teach an application how to answer every refusal it can make."""
-    for refusal in (DomainError, DocumentNotFoundError, RequestValidationError):
+    for refusal in (
+        DomainError,
+        DocumentNotFoundError,
+        RequestValidationError,
+        WriteKeyRefusedError,
+    ):
         app.add_exception_handler(refusal, _handle_refusal)
 
 
@@ -113,7 +122,7 @@ def _handle_refusal(
     the gap behind a plausible answer.
 
     The parameter is typed `Exception` because that is Starlette's handler
-    signature, not because anything but the three registered kinds can arrive
+    signature, not because anything but the registered kinds can arrive
     here. The `isinstance` narrowing is what keeps the table's own type honest
     rather than asserting the invariant with a `cast` — and why its last test
     cannot be false.
@@ -123,6 +132,8 @@ def _handle_refusal(
     if isinstance(exc, RequestValidationError):
         status, code = HTTPStatus.UNPROCESSABLE_ENTITY, INVALID_REQUEST
         detail = _describe(exc)
+    elif isinstance(exc, WriteKeyRefusedError):
+        status, code = HTTPStatus.UNAUTHORIZED, INVALID_KEY_CODE
     elif isinstance(exc, DocumentNotFoundError):
         status, code = HTTPStatus.NOT_FOUND, DOCUMENT_NOT_FOUND
     elif isinstance(exc, DomainError):
