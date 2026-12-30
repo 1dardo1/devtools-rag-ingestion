@@ -281,6 +281,24 @@ class Outbox(Protocol):
         ...
 
 
+class OutboxRetention(Protocol):
+    """The outbox as its cleanup sees it: rows already sent, and long enough ago.
+
+    **An unpublished row is never deleted nor counted, whatever its age.** It is an
+    event nobody has been told about, and losing it would lose a document. ADR 0031.
+
+    Like `Outbox`, neither method commits. ADR 0013.
+    """
+
+    def delete_published_before(self, cutoff: datetime, limit: int) -> int:
+        """Delete up to `limit` rows sent before `cutoff`; return how many."""
+        ...
+
+    def count_published_before(self, cutoff: datetime) -> int:
+        """Count the rows sent before `cutoff`, deleting none."""
+        ...
+
+
 class EventBroker(Protocol):
     """Where the relay sends an announcement: the stream consumers read from.
 

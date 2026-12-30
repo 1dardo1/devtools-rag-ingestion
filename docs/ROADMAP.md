@@ -130,8 +130,7 @@ Work the original roadmap did not name, all of it built.
 | The indexing consumer: retrieval's reports become a document's status | ADR 0032, contracts ADRs 0011 and 0012 |
 | The daily watchdog and two Redis keep-alives | ADR 0027, `docs/runbooks/watchdog.md` |
 | A key for every write | ADR 0033 |
-
-Proposed and waiting for approval: deleting sent outbox rows after 30 days (ADR 0031).
+| A command that deletes outbox rows sent more than 30 days ago, not scheduled | ADR 0031 |
 
 ## Later
 

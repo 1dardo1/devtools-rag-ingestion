@@ -13,14 +13,12 @@ Last updated: 2026-12-30. Numbers 4.1 to 5.4 are kept because other files cite t
 
 ---
 
-## 1. The outbox table is never cleaned
+## 1. Nothing runs the outbox cleanup
 
-**Waiting on Carlos.** A row that has been sent stays in the `outbox` table for ever, on
-a free database. Carlos accepted three points in principle on 2026-12-12: delete sent
-rows, after 30 days, with a separate command. The rest is
-[ADR 0031](docs/adr/0031-published-outbox-rows-are-deleted-after-thirty-days.md), still
-**Proposed**: the command's name and options, the batch size, the port and use case, and
-the dry run. How and when it would run is not proposed yet.
+**Waiting on Carlos.** `python -m rag_ingestion.outbox_retention` deletes the rows sent
+more than 30 days ago
+([ADR 0031](docs/adr/0031-published-outbox-rows-are-deleted-after-thirty-days.md)), and
+someone has to start it. How and when it should run is not proposed yet.
 
 **Cost of waiting:** low. A row takes about 1 KB (measured on a local PostgreSQL).
 

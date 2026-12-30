@@ -131,9 +131,9 @@ scripts.
 - **`devtools-rag-contracts` is pinned by tag, `v0.4.0`.** Never `v0.2.0`: it has no
   `py.typed`, and `mypy --strict` refuses the import.
 
-**What is next is in `OPEN-DECISIONS.md`.** The outbox cleanup (ADR 0031) is Proposed:
-write no code for it until Carlos accepts it. Phase 13, security hardening, has not
-started.
+**What is next is in `OPEN-DECISIONS.md`.** The outbox cleanup (ADR 0031) is built, and
+nothing runs it: scheduling it is Carlos's decision. Phase 13, security hardening, has
+not started.
 
 What each unit decided is in `docs/adr/`; how it got there is in `git log`. Do not
 repeat either here, and do not write test or ADR counts: they go stale.

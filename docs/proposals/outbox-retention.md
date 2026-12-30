@@ -1,14 +1,13 @@
 # Proposal: what happens to published outbox rows
 
-- **Status:** Proposed. **Accepted in principle by Carlos, 2026-12-12: delete
-  published rows older than 30 days, with a separate command** (decisions 1, 2 and
-  the separate command of 3). Nothing else here is approved and nothing is built.
-  ADR 0031, still Proposed, is its record.
+- **Status:** Accepted by Carlos: decisions 1, 2 and the separate command of 3 on
+  2026-12-12, the rest on 2026-12-30 (ADR 0031). Built, and not scheduled: nothing
+  runs the command yet.
 - **Scope:** the one problem ADR 0028 and ADR 0029 name as not covered: **nothing
   ever deletes a published outbox row**, so the `outbox` table grows with every
   event, on a database whose free plan holds 0.5 GB (ADR 0025). ADR 0029 bounds the
   Redis stream and says plainly that it does not bound the table.
-- **Nothing here is code.** No migration, no command, no workflow. Each decision
+- **This text is from before the code.** No migration, no command, no workflow. Each decision
   marked *needs approval* is one `docs/COLLABORATION.md` section 4 lists: a new
   command, a new port and, in two of the rejected options, a schema change.
 - **Format:** follows `docs/proposals/relay-internals.md`.
