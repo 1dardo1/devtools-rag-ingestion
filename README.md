@@ -3,14 +3,22 @@
 [![CI](https://github.com/1dardo1/devtools-rag-ingestion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/1dardo1/devtools-rag-ingestion/actions/workflows/ci.yml)
 
 The write path of the Devtools RAG system: accepts technical documents, enforces
-domain rules, stores them, and publishes an event when a document is ready to be
-indexed.
+domain rules, stores them, and announces each one so that it can be indexed. It then
+records whether it was.
 
 ## Why this exists
 
 This service deliberately knows nothing about retrieval, embeddings or language
-models. Its only job is to accept documents safely and tell the rest of the
-system that they arrived.
+models. Its job is to accept documents safely, tell the rest of the system that they
+arrived, and record what the retrieval service reports back about each.
+
+```
+POST a document ──► PostgreSQL: the document and its outbox row, one transaction
+                         │
+                    relay (scheduled) ──► Redis stream documents.events ──► retrieval
+                                                                               │
+GET its status ◄── PostgreSQL ◄── indexing consumer ◄── documents.indexing ◄───┘
+```
 
 Documents and their outgoing events are written in **a single database
 transaction**, using the transactional outbox pattern, so no document is ever
@@ -29,8 +37,8 @@ metadata carried with each document and nothing else here.
 
 A running copy is at **https://devtools-rag-ingestion.onrender.com** — the API on
 Render's free plan and PostgreSQL on Neon's, both in Frankfurt
-([ADR 0025](docs/adr/0025-the-public-deployment.md)). The three requests below
-were run against it on 2026-11-21 and answered `201`, `202` and `200`.
+([ADR 0025](docs/adr/0025-the-public-deployment.md)). It holds the documentation pages
+the [retrieval service](https://devtools-rag-retrieval.onrender.com) answers from.
 
 Two things to know before you try it:
 
@@ -39,17 +47,17 @@ Two things to know before you try it:
   database after 5, so a cold request pays for both waking up. It is a cost of
   the free plans, not a fault.
 - **Reading is public; writing needs a key.** Creating a collection or submitting a
-  document takes an `X-API-Key` header once the deployment has `WRITE_API_KEY` set,
-  and until then it is open to anyone. Anything stored can be read by anyone who
-  has its id, so do not post anything you would not want read.
+  document without the right `X-API-Key` header answers `401`. To try writing, run
+  [your own copy](#running-the-whole-thing). Anything stored can be read by anyone
+  who has its id.
 
 ## What it accepts
 
-Five endpoints, four of them about documents. Content arrives **base64-encoded inside JSON**, because the
-domain stores arbitrary bytes and a service that cannot take a file with a `\0` in
-it is not storing bytes — [ADR
-0015](docs/adr/0015-the-http-layer.md) records the alternatives that were
-rejected.
+Five endpoints: two that write, two that read a document, and one about the service
+itself. Content arrives **base64-encoded inside JSON**, because the domain stores
+arbitrary bytes and a service that cannot take a file with a `\0` in it is not
+storing bytes — [ADR 0015](docs/adr/0015-the-http-layer.md) records the alternatives
+that were rejected.
 
 **Creating anything needs a key when the service has one.** A service started with
 `WRITE_API_KEY` set answers `401` to a write that does not send it in the
@@ -98,7 +106,9 @@ curl http://localhost:8000/documents/$DOCUMENT_ID
 ```
 
 `pending` means stored and not yet reported on. It becomes `indexed` or `failed` once
-the retrieval service reports back and the scheduled consumer records it.
+the retrieval service reports back and the [indexing consumer](#operating-it) records
+it. `processing` is a status the domain has and no response shows. Content whose
+document `failed` can be submitted again.
 
 Download the bytes, exactly as they were submitted:
 
@@ -132,11 +142,11 @@ person or a probe tells a relay that has stopped from one with nothing to do: a
 stopped relay shows as that number only growing. It always answers `200`, however
 large the number, because it is a measurement and the judgement belongs to whoever
 reads it. It reads the database, so it is deliberately not a health check.
-**On the deployed service the relay runs every 15 minutes, so an age well above
-that is worth a look.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
+**On the deployed service the relay is scheduled every 15 minutes, but GitHub does not
+guarantee schedules, so an age somewhat above that is normal.** [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
 
 `library_version` and `source_url` are optional; `source_library` and `doc_type`
-are not. Every refusal answers with the same shape, `{"code", "detail"}`, because
+are not, and `doc_type` is one of a fixed list that `/docs` shows. Every refusal answers with the same shape, `{"code", "detail"}`, because
 several distinct refusals share a status — a duplicate name, a duplicate document
 and a full collection are all `409`, and a client should not have to parse English
 to tell them apart:
@@ -179,13 +189,14 @@ really does work in one step. Then:
 ```bash
 curl -X POST http://localhost:8000/collections \
   -H 'Content-Type: application/json' -d '{"name": "fastapi-docs"}'
-docker compose down --volumes
+docker compose down --volumes  # stops it and deletes its data
 ```
 
 A document posted to this stack lands in `documents` and in `outbox`, and within
 about 30 seconds the relay publishes it to the `documents.events` stream and marks
 the row. Watch it with `curl http://localhost:8000/outbox/backlog` and
-`docker compose exec redis redis-cli XLEN documents.events`. **CI asserts that
+`docker compose exec redis redis-cli XLEN documents.events`. Nothing in this stack
+indexes documents or runs the indexing consumer, so they stay `pending`. **CI asserts that
 outcome, not that the containers are healthy**, because a Redis nothing reads from
 passes its health check while making the outbox look drained. This stack is not the
 deployment: production runs the relay as a scheduled `--once` command against a
@@ -194,10 +205,78 @@ hosted Redis, and the stack does not exercise that Redis's TLS or password.
 
 PostgreSQL and Redis run without a password and their ports are bound to
 `127.0.0.1`. That is correct for a laptop and indefensible anywhere else; it
-exists so that no password has to live in this repository. See
-[`.env.example`](.env.example) for every setting a real deployment supplies, and
-[ADR 0022](docs/adr/0022-secrets-live-in-the-environment.md) for the guard that
-keeps credentials out of the history.
+exists so that no password has to live in this repository.
+
+## Configuring it
+
+Settings come from the environment, or from a `.env` file copied from
+[`.env.example`](.env.example), which explains each one:
+
+| Variable | Default | What it is |
+|---|---|---|
+| `DATABASE_URL` | none, required | A plain `postgresql://` URL. The API, both commands and the migrations read it |
+| `REDIS_URL` | none | `redis://`, or `rediss://` for TLS. Only the relay and the indexing consumer need it, and neither starts without it |
+| `WRITE_API_KEY` | none | What a write must send in `X-API-Key`. **Unset, anyone can write**, and the service warns about it when it starts |
+| `MAX_BODY_BYTES` | 7340032 (7 MiB) | The largest request body, on the wire |
+| `RELAY_BATCH_SIZE` | 100 | How many outbox rows one relay transaction sends |
+| `LOG_LEVEL` | `INFO` | Logs are one JSON object per line on stdout |
+
+An invalid value, or a misspelled name in `.env`, stops the process from starting. A
+document may hold 5 MiB once decoded and a collection 10,000 documents; those two are
+domain rules and not settings. Real credentials live only in the
+deployment's secret stores, and a test looks for any that reach this repository
+([ADR 0022](docs/adr/0022-secrets-live-in-the-environment.md)).
+
+To run it without Compose, with a PostgreSQL and a Redis of your own and those
+variables set:
+
+```bash
+uv sync --locked --all-groups
+uv run alembic upgrade head    # create or update the schema
+uv run uvicorn rag_ingestion.main:build --factory --port 8000
+uv run python -m rag_ingestion.relay --once
+uv run python -m rag_ingestion.indexing_consumer --once
+```
+
+## Operating it
+
+Render deploys `main` once its checks pass. Everything else runs from GitHub Actions,
+from `main` only:
+
+| Workflow | When | What it does |
+|---|---|---|
+| [`Relay`](.github/workflows/relay.yml) | Scheduled every 15 minutes, and by hand | Two steps: the relay, then the indexing consumer |
+| [`Watchdog`](.github/workflows/watchdog.yml) | Daily, and by hand | Opens or closes an issue for each thing that needs a person |
+| [`Migrate`](.github/workflows/migrate.yml) | By hand only | `alembic upgrade head` on the deployed database |
+
+**The relay**, `python -m rag_ingestion.relay --once`, sends every waiting outbox row
+to the `documents.events` stream, marks it as sent, and exits. `--loop` keeps running
+instead, as in the compose stack. A row may be sent twice after a failure, never skipped,
+so whoever reads the stream has to tolerate repeats.
+
+**The indexing consumer**, `python -m rag_ingestion.indexing_consumer --once`, reads
+the reports the retrieval service publishes to `documents.indexing` and sets each
+document to `indexed` or `failed`. The first report about a document wins, and a repeat
+changes nothing. The reason of a failure is in the consumer's log, not in the API.
+
+Each writes one JSON line per run with an `outcome`, and its exit status is the alert:
+
+| Exit | Relay | Indexing consumer |
+|---|---|---|
+| 0 | done | done, or nothing to read |
+| 1 | a batch could not be sent; its rows wait for the next run | it failed, or an entry could not be decoded |
+| 2 | a setting is missing or unusable | the same |
+| 3 | the oldest unsent row is older than `--alarm-after-minutes` (default 30) | not used |
+
+What to do about each is in the [relay runbook](docs/runbooks/relay-workflow.md). GitHub
+does not guarantee that a scheduled run starts on time, or at all; run `Relay` by hand
+when a document should not wait.
+
+**The watchdog** checks that the backlog is under an hour old, that a scheduled relay run
+has succeeded in the last six hours, and that GitHub is not about to disable the
+schedules for inactivity. Twice a week it also sends a request to the free Redis, which
+its provider deletes when unused. What each issue means is in the [watchdog
+runbook](docs/runbooks/watchdog.md).
 
 ## Working on it
 
@@ -232,8 +311,8 @@ the compose stack up and posts a document through it. See
 and [ADR 0020](docs/adr/0020-the-image-is-built-and-started-in-ci.md) for why the
 other two are not.
 
-`uv run pytest` runs the integration tests too, and those start real PostgreSQL
-containers through `testcontainers` — so they need a Docker daemon. Without one,
+`uv run pytest` runs the integration tests too, and those start real PostgreSQL and
+Redis containers through `testcontainers` — so they need a Docker daemon. Without one,
 `uv run pytest -m "not integration"` runs every test that needs nothing — a
 number deliberately not written here, because a count in prose is a count that
 rots.
@@ -252,11 +331,13 @@ Hexagonal, with the dependency arrow pointing inward:
 ```
 src/rag_ingestion/
   domain/          entities, value objects, events, ports — zero external imports
-  application/     the three use cases — depends only on domain
-  infrastructure/  adapters — PostgreSQL repositories, the outbox publisher, a clock
-  api/             FastAPI routes, schemas, the refusal table, the body-size cap
+  application/     the use cases — depends only on domain
+  infrastructure/  adapters — PostgreSQL, Redis, a clock
+  api/             FastAPI routes, schemas, the refusal table, the body-size cap, the write key
   migrations/      Alembic revisions, hand-written SQL
-  main.py          the composition root: the one place the real pieces are wired
+  main.py          wires the API
+  relay.py         wires the relay command
+  indexing_consumer.py  wires the indexing consumer command
   config.py        settings, read from the environment
   observability.py JSON logging, one object per line on stdout
 ```
@@ -282,29 +363,26 @@ the SQLAlchemy ORM on evidence rather than taste.
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes the three-repository
 system and why it is split. [`docs/ROADMAP.md`](docs/ROADMAP.md) lists the phases;
 [`docs/BUILD-PLAN.md`](docs/BUILD-PLAN.md) maps what blocks what, including the
-work the roadmap did not name.
+work the roadmap did not name. [`OPEN-DECISIONS.md`](OPEN-DECISIONS.md) lists what is
+still open.
 
 ## What is not done
 
-Honest about the shape of the thing rather than the plan for it:
-
-- **The relay is not continuous.** A scheduled GitHub Actions workflow runs it every
-  15 minutes, GitHub does not promise to start it on time, and nothing consumes the
-  stream yet.
+- **The relay is not continuous.** A document waits for a scheduled run, and GitHub does
+  not guarantee schedules.
   [ADR 0027](docs/adr/0027-the-relay-runs-as-a-scheduled-command-and-its-silence-is-measured-by-backlog-age.md).
-- **A status is only as fresh as the schedule.** The workflow that runs the relay
-  then runs `python -m rag_ingestion.indexing_consumer --once`, so a document stays
-  `pending` until retrieval has reported on it and a later run has recorded that.
+- **A status is only as fresh as the last run.** The retrieval service has to index the
+  document and a later run of the consumer has to record it.
   [ADR 0032](docs/adr/0032-indexing-reports-are-recorded-through-a-narrow-locking-port.md).
-- **There is no public deployment yet**, which is the one thing this repository
-  owes before the retrieval service is started.
-- **There is no health endpoint.** The compose health check probes
-  `/openapi.json`, which is the documentation route and the wrong thing to depend
-  on.
+- **Sent outbox rows are never deleted.** A cleanup after 30 days is proposed in
+  [ADR 0031](docs/adr/0031-published-outbox-rows-are-deleted-after-thirty-days.md).
+- **There is no rate limit.** Security hardening is a later phase.
+- **There is no health endpoint.** The health checks probe `/openapi.json`, which cannot
+  see a broken database.
 
 ## Related repositories
 
-- [`devtools-rag-contracts`](https://github.com/1dardo1/devtools-rag-contracts) — shared event schemas
+- [`devtools-rag-contracts`](https://github.com/1dardo1/devtools-rag-contracts) — the event schemas and the system-wide decisions
 - [`devtools-rag-retrieval`](https://github.com/1dardo1/devtools-rag-retrieval) — indexing and query answering
 
 ## License
