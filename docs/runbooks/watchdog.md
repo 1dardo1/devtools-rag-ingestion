@@ -9,6 +9,7 @@
 |---|---|---|
 | `[RAG] Outbox backlog needs attention` | The oldest unpublished event is over 1 hour old, or `GET /outbox/backlog` does not answer after three tries. | Read the Relay runs, then Render and Neon. |
 | `[RAG] The Relay workflow is not running` | The workflow is disabled, or no run has succeeded in 2 hours. A manual run counts. | Actions tab, `Relay`: enable it, or read the failed run. No runs at all: the Cloudflare trigger or its token (`relay-workflow.md`, section 5). A red run may be the indexing consumer's step while events are still being sent (`relay-workflow.md`, section 4). |
+| `[RAG] The Consumer workflow is not running` | The same, for retrieval's `Consumer` workflow. | In the retrieval repository, Actions tab, `Consumer`. No runs at all: the Cloudflare trigger, its second cron line, or the token's access to that repository (`relay-workflow.md`, section 5). A red run may be one document that cannot be indexed: its log says which. |
 | `[RAG] GitHub will soon disable the scheduled workflows` | No commit on `main` for 45 days. | Merge a real change. If already disabled, press "Enable workflow". |
 | `[RAG] The Redis keep-alive failed` | The Monday or Thursday job did not succeed. | Read its log (error class only), then Upstash's console. |
 

@@ -26,10 +26,16 @@ def test_the_workflow_runs_every_15_minutes_and_by_hand() -> None:
     assert not re.search(r"^\s*(push|pull_request)\s*:", code, re.MULTILINE)
 
 
-def test_the_cloudflare_trigger_starts_this_workflow_and_no_web_request_can() -> None:
+def test_the_cloudflare_trigger_starts_two_workflows_and_no_web_request_can() -> None:
     worker = _WORKFLOW.parents[2] / "tools" / "cloudflare-relay-trigger" / "worker.js"
     code = worker.read_text(encoding="utf-8")
-    assert f"/actions/workflows/{_WORKFLOW.name}/dispatches" in code
+    assert re.findall(r'"([\w-]+)/actions/workflows/([\w.]+)"', code) == [
+        ("devtools-rag-ingestion", _WORKFLOW.name),
+        ("devtools-rag-retrieval", "consumer.yml"),
+    ]
+    runbook = _WORKFLOW.parents[2] / "docs" / "runbooks" / "relay-workflow.md"
+    [cron] = re.findall(r'CONSUMER_CRON = "([^"]+)"', code)
+    assert f"`{cron}`" in runbook.read_text(encoding="utf-8")
     assert re.findall(r"^  async (\w+)\(", code, re.MULTILINE) == ["scheduled"]
 
 

@@ -19,17 +19,20 @@ from redis import Redis
 BACKLOG_URL = "https://devtools-rag-ingestion.onrender.com/outbox/backlog"
 BACKLOG_ATTEMPTS = 3
 MAX_BACKLOG_AGE_SECONDS = 3600
-# Cloudflare starts a run every 30 minutes (ADR 0027): this is four in a row missed.
-# GitHub's own schedule still starts a few, so a longer limit could hide a dead trigger.
-MAX_RELAY_SILENCE = timedelta(hours=2)
+# Cloudflare starts both every 30 minutes (ADR 0027): this is four in a row missed.
+# GitHub's own schedule still starts a few relay runs, so a longer limit could hide a
+# dead trigger.
+MAX_SILENCE = timedelta(hours=2)
 # GitHub disables schedules after 60 days without repository activity.
 MAX_QUIET_DAYS = 45
 # Never `documents.events`: that is the stream the services use.
 KEEPALIVE_KEY = "watchdog:keepalive"
 OWNER = "1dardo1"
+RETRIEVAL = f"{OWNER}/devtools-rag-retrieval"
 TITLES = {
     "backlog": "[RAG] Outbox backlog needs attention",
     "relay": "[RAG] The Relay workflow is not running",
+    "consumer": "[RAG] The Consumer workflow is not running",
     "activity": "[RAG] GitHub will soon disable the scheduled workflows",
     "keepalive": "[RAG] The Redis keep-alive failed",
 }
@@ -84,23 +87,41 @@ _EITHER_STEP = (
 )
 
 
-def relay_problem(api: Gh, repository: str, now: datetime) -> str | None:
-    """Say whether the Relay workflow is off, or has stopped succeeding."""
-    workflow = f"repos/{repository}/actions/workflows/relay.yml"
-    state = api(workflow)["state"]
+_CONSUMER_FAILED = (
+    " A failed run may be one document that cannot be indexed: read its log. The"
+    " workflow is in the retrieval repository."
+)
+
+
+def workflow_problem(
+    api: Gh, repository: str, file: str, now: datetime, hint: str
+) -> str | None:
+    """Say whether a workflow is off, or has stopped succeeding."""
+    workflow = f"repos/{repository}/actions/workflows/{file}"
+    answer = api(workflow)
+    name, state = answer["name"], answer["state"]
     if state != "active":
-        return f"The Relay workflow is `{state}`. Enable it in the Actions tab."
+        return f"The {name} workflow is `{state}`. Enable it in the Actions tab."
     # Any event: Cloudflare's runs and a person's are both `workflow_dispatch`.
     query = "branch=main&status=success&per_page=1"
     runs = api(f"{workflow}/runs?{query}")["workflow_runs"]
     if not runs:
-        return "The Relay workflow has no successful run yet." + _EITHER_STEP
+        return f"The {name} workflow has no successful run yet." + hint
     last = datetime.fromisoformat(runs[0]["created_at"])
-    if now - last <= MAX_RELAY_SILENCE:
+    if now - last <= MAX_SILENCE:
         return None
-    started = f"The last successful Relay run started at {last.isoformat()}."
-    trigger = " Check the Cloudflare trigger and its token too."
-    return started + trigger + _EITHER_STEP
+    started = f"The last successful {name} run started at {last.isoformat()}."
+    return started + " Check the Cloudflare trigger and its token too." + hint
+
+
+def relay_problem(api: Gh, repository: str, now: datetime) -> str | None:
+    """Check this repository's Relay workflow."""
+    return workflow_problem(api, repository, "relay.yml", now, _EITHER_STEP)
+
+
+def consumer_problem(api: Gh, now: datetime) -> str | None:
+    """Check retrieval's Consumer workflow; its runs are public."""
+    return workflow_problem(api, RETRIEVAL, "consumer.yml", now, _CONSUMER_FAILED)
 
 
 def activity_problem(api: Gh, repository: str, now: datetime) -> str | None:
@@ -148,6 +169,7 @@ def report(
     checks: dict[str, Callable[[], str | None]] = {
         "backlog": lambda: backlog_problem(backlog()),
         "relay": lambda: relay_problem(api, repository, now),
+        "consumer": lambda: consumer_problem(api, now),
         "activity": lambda: activity_problem(api, repository, now),
     }
     # `skipped` means this was not a keep-alive day, so its issue is left alone.

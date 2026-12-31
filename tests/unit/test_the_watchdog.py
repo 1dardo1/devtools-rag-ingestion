@@ -20,6 +20,7 @@ class FakeGitHub:
         self.case: dict[str, Any] = {
             "state": "active",
             "ran": 1,
+            "consumer_ran": 1,
             "quiet": 1,
             "issues": [],
         } | case
@@ -35,13 +36,15 @@ class FakeGitHub:
             return self.case["issues"]
         if "/runs?" in path:
             assert "event=" not in path  # Cloudflare's runs are not `schedule` runs
-            ran = self.case["ran"]
+            consumer = "/devtools-rag-retrieval/actions/workflows/consumer.yml/"
+            ran = self.case["consumer_ran" if consumer in path else "ran"]
             hours = [] if ran is None else [timedelta(hours=ran)]
             return {"workflow_runs": [{"created_at": str(_NOW - h)} for h in hours]}
         if path.endswith("/commits/main"):
             date = str(_NOW - timedelta(days=self.case["quiet"]))
             return {"commit": {"committer": {"date": date}}}
-        return {"state": self.case["state"]}
+        name = "Consumer" if path.endswith("consumer.yml") else "Relay"
+        return {"name": name, "state": self.case["state"]}
 
 
 def _backlog(age: int | None) -> dict[str, object]:
@@ -84,6 +87,16 @@ def test_a_problem_opens_an_assigned_issue_then_comments_then_closes() -> None:
         ("POST", "repos/o/r/issues/7/comments"),
         ("PATCH", "repos/o/r/issues/7"),
     ]
+
+
+def test_a_silent_consumer_has_an_issue_of_its_own_in_this_repository() -> None:
+    github = FakeGitHub(consumer_ran=3)
+    _report(github, "success")
+    [(method, path, body)] = github.writes
+    assert (method, path) == ("POST", "repos/o/r/issues")
+    assert body is not None
+    assert body["title"] == watchdog.TITLES["consumer"]
+    assert "last successful Consumer run" in str(body["body"])
 
 
 def test_a_day_without_keepalive_leaves_its_issue_alone() -> None:
