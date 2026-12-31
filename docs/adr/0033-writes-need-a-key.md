@@ -1,13 +1,13 @@
 # 33. Creating anything needs a key; reading stays public
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
 The service is public and, until now, anyone could create a collection or submit
 a document (ADR 0025). With retrieval about to index what arrives, an upload also
-spends the free daily allowance of the embedding provider, fills Neon's 0.5 GB and
+spends the free daily allowance of the embedding provider, fills Neon's 1 GB and
 puts text into what questions are answered from. Keeping a collection's identifier
 private is no protection, because a query answer names documents and
 `GET /documents/{document_id}` returns the collection each belongs to. Carlos approved this on 2026-12-30.

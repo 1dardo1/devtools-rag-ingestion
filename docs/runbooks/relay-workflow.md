@@ -1,7 +1,7 @@
 # Runbook: the relay workflow
 
 - **Status:** Both steps of the workflow have done real work. The Cloudflare trigger of
-  section 5 is written and **not yet set up or tried on an account**.
+  section 5 is set up and has started the workflow every 30 minutes since 2026-12-30.
 - **For:** Carlos.
 - **Where it comes from:** `docs/proposals/relay-workflow.md` and ADR 0027.
 - **The file:** `.github/workflows/relay.yml`. It runs, on `main`, in two steps of one
@@ -103,8 +103,9 @@ still waiting.
 **A Cloudflare Worker, every 30 minutes**, at minutes 6 and 36:
 `tools/cloudflare-relay-trigger/worker.js` asks GitHub to run the workflow. GitHub's own
 schedule stays in the file as a fallback, but it created only 3 of its first 121 runs
-(ADR 0027). `GET /outbox/backlog` says whether anything is waiting, and a run by hand
-always works.
+(ADR 0027). The Worker's first run was at 16:36 UTC on 2026-12-30, and it has missed none
+of the 34 due by 09:06 UTC on 2026-12-31. `GET /outbox/backlog` says whether anything is
+waiting, and a run by hand always works.
 
 **The repository file is not deployed automatically:** after it changes, paste it again.
 
@@ -131,8 +132,9 @@ included. It cannot read the secrets or change code.
    Hello World**. Name it `relay-trigger` and **Deploy**. Do not accept a paid plan.
 2. **Edit code**. Delete everything, paste the whole of `worker.js`, **Deploy**. The
    preview may complain that there is no `fetch` handler: that is intended.
-3. **Settings**, **Domains & Routes**: disable the `workers.dev` route and the Preview
-   URLs. A scheduled Worker needs no address.
+3. **Domains**, a tab at the top beside **Settings**: disable the `workers.dev` route and
+   the Preview URLs. A scheduled Worker needs no address. (Seen on 2026-12-30.
+   Cloudflare's documentation still says **Settings**, **Domains & Routes**.)
 4. **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name
    `GITHUB_TOKEN`, paste the token, **Deploy**. It goes nowhere else.
 5. **Settings**, **Triggers**, **Cron Triggers**, add `6,36 * * * *`. Cloudflare uses UTC

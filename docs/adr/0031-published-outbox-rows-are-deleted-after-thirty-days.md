@@ -2,12 +2,12 @@
 
 - **Status:** Accepted. Carlos accepted three points in principle on 2026-12-12 and
   the whole record on 2026-12-30.
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
 Nothing deletes a published outbox row, so the `outbox` table grows with every
-event on a free database of 0.5 GB (ADR 0025). ADR 0029 bounds the Redis stream and
+event on a free database of 1 GB (ADR 0025). ADR 0029 bounds the Redis stream and
 says that it does not bound the table. ADR 0012 rejected deleting a row once
 published, because it destroys the audit trail: "was this ever published?" would
 have no answer. That reason still holds for recent events.

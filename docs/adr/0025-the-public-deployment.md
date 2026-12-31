@@ -1,13 +1,13 @@
 # 25. The public deployment: Render for compute, Neon for PostgreSQL
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
 `ROADMAP.md` 7.2: "Public deployment — done when: a public URL accepts documents."
-It is the half of the gate still open, and `CLAUDE.md` ranks the gate above
-everything else.
+It was the half of the gate still open when this was written, and `CLAUDE.md` ranks
+the gate above everything else. The gate was passed on 2026-11-21 (see the Decision).
 
 The engineering was ready before the platform was. The image builds and starts in
 CI (ADR 0020), configuration comes entirely from the environment (ADR 0017, ADR
@@ -46,9 +46,11 @@ not a guarantee that they still hold.
 
 ### PostgreSQL
 
-- **Neon, free plan.** Chosen. It is permanent rather than a trial: 0.5 GB per
+- **Neon, free plan.** Chosen. It is permanent rather than a trial: 1 GB per
   project, and compute that suspends after five minutes idle. No code changes;
-  it is a `DATABASE_URL`.
+  it is a `DATABASE_URL`. *Corrected 2026-12-31: this record said 0.5 GB. Neon's
+  pricing page, `https://neon.com/pricing`, read that day, says 1 GB per project, as
+  its console did on 2026-12-29 (ADR 0027).*
 - **Render's free PostgreSQL.** Rejected. It expires 30 days after creation and is
   then deleted. A portfolio URL that dies after a month is worse than none.
 
@@ -148,6 +150,11 @@ and git history, protects shapes this repository still does not have. **The new
 trigger is the first credential of a shape the guard does not know**, an LLM API
 key in the retrieval service being the likeliest.
 
+*Since then:* the database URL is also in the `relay` Environment, and this service has
+three more credentials, the write key (ADR 0033), the Redis URL and the GitHub token
+that starts the relay (ADR 0027). The guard was widened for the last two on 2026-12-30
+(ADR 0022).
+
 ## Decision
 
 - Render runs the existing image on its free plan, from `render.yaml`.
@@ -155,7 +162,7 @@ key in the retrieval service being the likeliest.
 - Both are in Frankfurt, and the service uses Neon's direct URL.
 - `DATABASE_URL` is entered once in Render's dashboard (`sync: false`) and never
   committed.
-- Migrations run from a manually started workflow, added in the next pull request.
+- Migrations run from a manually started workflow, `.github/workflows/migrate.yml`.
 
 **This ADR did not make 7.2 done; the deployment did.** Done is "a public URL
 accepts documents", and that was claimed only after the README's three requests
@@ -165,18 +172,19 @@ They were, on 2026-11-21, against `https://devtools-rag-ingestion.onrender.com`:
 
 ## Consequences
 
-**The gate depends on accounts, not code.** Once this and the migration workflow
-merge, the remaining steps are the developer's: create the Neon project, create the
-Blueprint, enter the URL, run the migration, and send the three requests.
+**The gate depended on accounts, not code.** Once this and the migration workflow
+merged, the remaining steps were the developer's: create the Neon project, create the
+Blueprint, enter the URL, run the migration, and send the three requests. All were done
+by 2026-11-21.
 
 **Negative: two cold starts in a row.** After 15 idle minutes Render sleeps the API,
 and after 5 Neon suspends the database. The first request after a quiet spell can
 take close to a minute. A keep-alive pinger was rejected: it would hide the
-trade-off instead of stating it, and the README will state it.
+trade-off instead of stating it, and the README states it.
 
 **Negative: a public service, and Phase 13 is far off.** Writes need a key
-(ADR 0033), but only once `WRITE_API_KEY` is set on the service; until then anyone
-can post documents, bounded by Neon's 0.5 GB, which holds roughly a hundred
+(ADR 0033), and `WRITE_API_KEY` is set on the deployed service. Without it anyone
+could post documents, bounded by Neon's 1 GB, which holds roughly two hundred
 documents at the domain's 5 MiB limit before writes are refused. Reads are public,
 and nothing limits the rate of requests. Neither account is meant to carry a card,
 so the worst case costs nothing. Phase 13 is rate limiting, and it comes after the
@@ -184,10 +192,10 @@ retrieval service. That is an accepted risk, chosen over delaying the gate.
 
 **Negative: the relay will not fit.** Render's free plan covers web services only;
 background workers start on a paid instance. So 4.3 reopens the platform question.
-**ADR 0027 answers it:** the relay runs as a command from a scheduled GitHub
-Actions workflow, with Upstash's free plan as the broker, and a paid Render worker
-is the rejected clean way out if the no-payment constraint relaxes. Fly.io did not
-win it.
+**ADR 0027 answers it:** the relay runs as a command from a GitHub Actions workflow
+that a Cloudflare Worker starts every 30 minutes, with Upstash's free plan as the
+broker, and a paid Render worker is the rejected clean way out if the no-payment
+constraint relaxes. Fly.io did not win it.
 
 **Negative: the health check proves the process, not the database.** A wrong
 `DATABASE_URL` deploys green and fails on the first real request. That is the gap

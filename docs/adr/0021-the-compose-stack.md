@@ -1,7 +1,7 @@
 # 21. The compose stack
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-13
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -150,8 +150,8 @@ consequence rather than the containers.
   `docker compose ps` shows `relay` running; a separate CI job (it would start the
   stack twice).**
 - **Negative:** the stack does not exercise `rediss://` or a Redis password, so a
-  green job says the relay works against a Redis and not against Upstash (ADR
-  0030's open check); `restart: unless-stopped` can mask a relay that exits at
+  green job says the relay works against a Redis and not against Upstash (the
+  scheduled runs show that: ADR 0030); `restart: unless-stopped` can mask a relay that exits at
   start until someone reads its logs; `6379` can collide with a Redis already on
   the machine; and nothing in the stack turns a stuck loop red, since `--loop`
   never alarms.

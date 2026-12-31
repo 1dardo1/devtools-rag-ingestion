@@ -1,7 +1,7 @@
 # 26. The outbox payload is built by the contracts package
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -12,10 +12,11 @@ in `devtools-rag-contracts`. The schema is the contracts repository's ADR 0007;
 how it is versioned, rolled out and pinned is that repository's ADR 0008. This
 record restates neither. It records only what the *producer* does about them.
 
-The window ADR 0014 named is still open: the relay (4.3) has not shipped, so
-nothing has read the outbox and changing the payload is still free. After 4.3
-every change is a change to something already published. That is why this is
-decided now rather than alongside the relay.
+The window ADR 0014 named was still open when this was decided: the relay (4.3) had
+not shipped, so nothing had read the outbox and changing the payload was still free.
+After 4.3 every change is a change to something already published. That is why this
+was decided then rather than alongside the relay. The relay has published since
+2026-12-29 (ADR 0027), so the window is closed.
 
 **Where the facts came from.** The decision and its alternatives were approved by
 Carlos in conversation on 2026-11-24, and the choice to loosen the contract's
@@ -133,6 +134,6 @@ assume.** Because it must accept everything the domain does, `source_url` reache
 a consumer as text that may not be a URL a browser would open. That cost is
 recorded in the contracts repository's ADR 0007.
 
-**Negative: `occurred_at` changed spelling.** `+00:00` became `Z`. Nothing has
+**Negative: `occurred_at` changed spelling.** `+00:00` became `Z`. Nothing had
 read the outbox, so nothing broke, but it is exactly the kind of change that
-becomes breaking once the relay ships.
+is breaking now that the relay has shipped.

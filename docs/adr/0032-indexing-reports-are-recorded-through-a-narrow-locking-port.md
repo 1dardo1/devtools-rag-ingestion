@@ -1,7 +1,7 @@
 # 32. Indexing reports are recorded through a narrow port that locks the document
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-29
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -66,7 +66,7 @@ to apply.
 - The batch size is a `--batch-size` argument, default 100, not a setting.
 - No separate Upstash test.
 
-Also approved, and not built yet: the consumer is a second step of the relay's
+Also approved, and built on 2026-12-29: the consumer is a second step of the relay's
 workflow. Either step failing fails the job, and each runs even if the other
 failed. A separate workflow was rejected: a second schedule and a second
 dependency install.
@@ -87,10 +87,12 @@ other. A caller that locks in another order could; PostgreSQL would abort one.
 **Negative: a poison entry turns every run red** until somebody acknowledges or
 deletes it by hand.
 
-**Negative: nothing runs the command on a schedule** until the workflow step
-exists.
+**Negative: a status waits for the workflow.** The command runs when the relay does,
+every 30 minutes (ADR 0027), so a report can wait that long. It recorded its first
+reports from the deployed retrieval service on 2026-12-30.
 
 **Negative: a `failed` document is now possible**, which makes its content
 submittable again (ADR 0012). An integration test holds that.
 
-**Negative: with no alarm, a consumer that never runs goes unnoticed.**
+**Negative: the consumer has no alarm of its own.** The daily `Watchdog` workflow only
+notices when no run of the whole relay workflow has succeeded for two hours.
