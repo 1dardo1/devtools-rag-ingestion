@@ -124,8 +124,8 @@ scripts.
   then the indexing consumer, which turns retrieval's reports on `documents.indexing`
   into document status (ADR 0032). A Cloudflare Worker starts it every 30 minutes
   (`tools/cloudflare-relay-trigger`, pasted by hand into Cloudflare), because GitHub
-  drops most scheduled runs. After a load, run it by hand. The same Worker's code can
-  also start retrieval's `Consumer`, once Carlos sets it up (relay runbook, section 5).
+  drops most scheduled runs. After a load, run it by hand. The same Worker
+  starts retrieval's `Consumer` ten minutes later (relay runbook, section 5).
 - **The whole path has run.** 39 documentation pages were published, indexed by
   retrieval and recorded here as `indexed`.
 - **A daily watchdog** opens an issue when something needs a person

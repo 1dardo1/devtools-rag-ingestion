@@ -111,38 +111,29 @@ waiting, and a run by hand always works.
 
 ### Start retrieval's consumer too
 
-**Not set up yet.** The same Worker can start the `Consumer` workflow of
+**Set up on 2026-12-31.** The same Worker starts the `Consumer` workflow of
 `devtools-rag-retrieval`, at minutes 16 and 46, so that new documents are indexed without
-a person. About ten minutes, in this order:
+a person. Its first run was at 12:16 UTC that day. To set it up again, in this order:
 
-1. **Check that Upstash counts deliveries**, because the consumer's limit on attempts
-   relies on it (retrieval ADR 0010). In Upstash's console, the database's **CLI** tab,
-   one line at a time:
-
-   ```
-   XGROUP CREATE check:deliveries g 0 MKSTREAM
-   XADD check:deliveries * a b
-   XREADGROUP GROUP g c COUNT 1 STREAMS check:deliveries >
-   XREADGROUP GROUP g c COUNT 1 STREAMS check:deliveries 0
-   XPENDING check:deliveries g - + 10
-   ```
-
-   The last answer ends with the number of deliveries. **It must be 2.** If it is not,
-   stop here and say so. Then copy the entry's id, the first value of that answer, into
-   `XCLAIM check:deliveries g c 0 <id> RETRYCOUNT 7 JUSTID`, repeat the `XPENDING` line,
-   and check that it now says 7. Finish with `DEL check:deliveries`.
-2. **Let the token start it.** In GitHub: Settings, Developer settings, Personal access
+1. **Let the token start it.** In GitHub: Settings, Developer settings, Personal access
    tokens, Fine-grained tokens, `relay-trigger`, **Edit**. Under **Repository access**
    add `devtools-rag-retrieval`, and **Update**. Do not press **Regenerate**: the token
    stays the same, so nothing changes in Cloudflare.
-3. **Paste the new code.** In Cloudflare, `relay-trigger`, **Edit code**: delete
-   everything, paste the whole of `worker.js`, **Deploy**.
-4. **Add the second time.** **Settings**, **Triggers**, **Cron Triggers**, add
+2. **Paste the new code.** In Cloudflare, `relay-trigger`, **Edit code**: delete
+   everything, paste the whole of `worker.js`, **Deploy**. "Version saved" is not enough:
+   a saved version does not run until it is deployed.
+3. **Add the second time.** **Settings**, **Triggers**, **Cron Triggers**, add
    `16,46 * * * *`, written exactly like that: the code compares it. Keep `6,36 * * * *`.
+   **Reload the page and check that both are still there.** The first time, the new line
+   was shown and had not been saved.
 
 **Check it:** after the next minute 16 or 46, the Actions tab of the retrieval repository
 shows a new, green `Consumer` run. If `Relay` runs then instead, the cron line is not
-written as above.
+written as above, or the new code is not deployed. If nothing runs, look at the Worker's
+logs: a line for each time it ran, with the cron line that started it.
+
+The consumer's limit on attempts relies on Upstash counting deliveries. That was checked
+on 2026-12-31, and what it accepts and refuses is in retrieval's ADR 0010.
 
 ### Create the GitHub token
 
