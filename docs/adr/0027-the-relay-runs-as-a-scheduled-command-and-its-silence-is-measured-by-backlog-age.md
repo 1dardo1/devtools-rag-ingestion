@@ -223,10 +223,10 @@ harm itself, an event waiting too long, and needs no new channel or table.
 **Negative: an event can wait about 30 minutes**, and longer if the trigger stops, when
 only GitHub's schedule is left.
 
-**Negative: Cloudflare holds a GitHub token.** It is limited to this repository and to
-`Actions: write`. On 2026-12-31 Carlos approved that the same Worker also start
-retrieval's `Consumer`, at minutes 16 and 46 (retrieval ADR 0011), which needs that
-repository added to the token. Leaked, it could start any workflow that can be started by
+**Negative: Cloudflare holds a GitHub token.** It is limited to two repositories and to
+`Actions: write`. Since 2026-12-31 the same Worker also starts
+retrieval's `Consumer`, at minutes 16 and 46 (retrieval ADR 0011), so the token covers
+that repository too. Leaked, it could start any workflow that can be started by
 hand, `Migrate` included, or delete runs and their logs; it cannot read secrets or change
 code. It expires, and an expired token fails silently except for the watchdog. The
 Worker's code is pasted by hand, so it can drift from the repository.
