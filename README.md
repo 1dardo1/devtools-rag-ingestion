@@ -277,7 +277,7 @@ What to do about each is in the [relay runbook](docs/runbooks/relay-workflow.md)
 `Relay` by hand when a document should not wait.
 
 **The watchdog** checks that the backlog is under an hour old, that a relay run
-has succeeded in the last two hours, and that GitHub is not about to disable the
+and a run of retrieval's consumer have succeeded in the last two hours, and that GitHub is not about to disable the
 schedules for inactivity. Twice a week it also sends a request to the free Redis, which
 its provider deletes when unused. What each issue means is in the [watchdog
 runbook](docs/runbooks/watchdog.md).

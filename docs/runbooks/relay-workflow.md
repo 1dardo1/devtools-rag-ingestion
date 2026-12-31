@@ -109,9 +109,44 @@ waiting, and a run by hand always works.
 
 **The repository file is not deployed automatically:** after it changes, paste it again.
 
+### Start retrieval's consumer too
+
+**Not set up yet.** The same Worker can start the `Consumer` workflow of
+`devtools-rag-retrieval`, at minutes 16 and 46, so that new documents are indexed without
+a person. About ten minutes, in this order:
+
+1. **Check that Upstash counts deliveries**, because the consumer's limit on attempts
+   relies on it (retrieval ADR 0010). In Upstash's console, the database's **CLI** tab,
+   one line at a time:
+
+   ```
+   XGROUP CREATE check:deliveries g 0 MKSTREAM
+   XADD check:deliveries * a b
+   XREADGROUP GROUP g c COUNT 1 STREAMS check:deliveries >
+   XREADGROUP GROUP g c COUNT 1 STREAMS check:deliveries 0
+   XPENDING check:deliveries g - + 10
+   ```
+
+   The last answer ends with the number of deliveries. **It must be 2.** If it is not,
+   stop here and say so. Then copy the entry's id, the first value of that answer, into
+   `XCLAIM check:deliveries g c 0 <id> RETRYCOUNT 7 JUSTID`, repeat the `XPENDING` line,
+   and check that it now says 7. Finish with `DEL check:deliveries`.
+2. **Let the token start it.** In GitHub: Settings, Developer settings, Personal access
+   tokens, Fine-grained tokens, `relay-trigger`, **Edit**. Under **Repository access**
+   add `devtools-rag-retrieval`, and **Update**. Do not press **Regenerate**: the token
+   stays the same, so nothing changes in Cloudflare.
+3. **Paste the new code.** In Cloudflare, `relay-trigger`, **Edit code**: delete
+   everything, paste the whole of `worker.js`, **Deploy**.
+4. **Add the second time.** **Settings**, **Triggers**, **Cron Triggers**, add
+   `16,46 * * * *`, written exactly like that: the code compares it. Keep `6,36 * * * *`.
+
+**Check it:** after the next minute 16 or 46, the Actions tab of the retrieval repository
+shows a new, green `Consumer` run. If `Relay` runs then instead, the cron line is not
+written as above.
+
 ### Create the GitHub token
 
-It can start, cancel and delete workflow runs of this one repository, `Migrate`
+It can start, cancel and delete workflow runs of the repositories it is given, `Migrate`
 included. It cannot read the secrets or change code.
 
 1. Open
@@ -120,7 +155,7 @@ included. It cannot read the secrets or change code.
    to Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate
    new token, and fill them in.
 2. **Repository access**: "Only select repositories", and choose
-   `devtools-rag-ingestion` alone.
+   `devtools-rag-ingestion`, and `devtools-rag-retrieval` for the consumer.
 3. **Permissions**: check that `Actions` says **Read and write**. GitHub adds `Metadata`,
    read-only. Nothing else.
 4. **Generate token** and leave the page open: it is shown once. Put a reminder in the
@@ -137,7 +172,8 @@ included. It cannot read the secrets or change code.
    Cloudflare's documentation still says **Settings**, **Domains & Routes**.)
 4. **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name
    `GITHUB_TOKEN`, paste the token, **Deploy**. It goes nowhere else.
-5. **Settings**, **Triggers**, **Cron Triggers**, add `6,36 * * * *`. Cloudflare uses UTC
+5. **Settings**, **Triggers**, **Cron Triggers**, add `6,36 * * * *`, and the consumer's
+   line above. Cloudflare uses UTC
    and a change takes up to 15 minutes to apply.
 
 **Check it:** after the next minute 6 or 36, the Actions tab shows a new `Relay` run,
@@ -146,15 +182,15 @@ Worker's **Settings**, **Trigger Events**, **View events** shows a success.
 
 ### When the trigger fails
 
-The Worker's logs show one of these. Nothing sends an email: the watchdog opens an issue
+The Worker's logs show one of these, after `relay trigger:` or `consumer trigger:`. Nothing sends an email: the watchdog opens an issue
 once no run has succeeded for 2 hours, when it next runs.
 
 | Message | What to do |
 |---|---|
 | `the GITHUB_TOKEN secret is missing` | Check the secret's name, then **Deploy**. |
 | `GitHub answered HTTP 401` | The token expired or was revoked. Make a new one and replace the secret. |
-| `HTTP 403` or `HTTP 404` | The token lacks `Actions: write`, or does not include this repository. |
-| `HTTP 422` | Check in the Actions tab that `Relay` is enabled. |
+| `HTTP 403` or `HTTP 404` | The token lacks `Actions: write`, or does not include that repository. |
+| `HTTP 422` | Check in the Actions tab that the workflow is enabled. |
 | `no reply from GitHub`, or another number | Usually passes by itself. See githubstatus.com. |
 
 **To undo it,** delete the Worker and revoke the token. GitHub's schedule goes on as before.
