@@ -1,7 +1,7 @@
 # 8. Run every local check again on a clean machine, on every proposed change
 
 - **Status:** Accepted
-- **Last revised:** 2026-09-13
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -149,12 +149,11 @@ point of failure for the whole signal.
 The workflow's own correctness is not covered by anything. A typo in
 `ci.yml` cannot fail `ci.yml`; it produces a run that does not exist, and an
 absent check reads as an unblocked merge unless branch protection is configured
-to require it. **Branch protection is not part of this record** and `main`
-currently accepts a merge whose checks never ran. That is a repository setting
-rather than a file, so it cannot be made here.
+to require it. **Branch protection is not part of this record**: it is a repository
+setting rather than a file, so it cannot be made here. The active ruleset on `main`
+requires `Lint, types, tests` (read through GitHub's API on 2026-12-31).
 
-Coverage reporting (`ROADMAP.md` 6.2) is deliberately not in this workflow.
-There is nothing yet whose coverage is interesting, and a threshold chosen
-against fourteen pure domain modules would have to be renegotiated the moment
-the first adapter arrives. It extends this pipeline later rather than shaping it
-now.
+Coverage reporting (`ROADMAP.md` 6.2) was deliberately left out of this workflow at
+first. There was nothing yet whose coverage was interesting, and a threshold chosen
+against fourteen pure domain modules would have had to be renegotiated the moment
+the first adapter arrived. ADR 0024 added it later.

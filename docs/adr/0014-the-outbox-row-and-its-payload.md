@@ -1,7 +1,7 @@
 # 14. The outbox row, its payload, and who owns the contract
 
 - **Status:** Accepted
-- **Last revised:** 2026-11-24
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -122,10 +122,10 @@ suggests.
 
 **Negative: the payload changed when Phase 3 landed**, and rows written before
 then carry the old shape: no `schema_version`, and `occurred_at` ending in
-`+00:00`. That is harmless because nothing reads them — there is no relay and no
-retrieval service; the contract reads a missing version as 1 (ADR 0026). **The
-window closes when 4.3 ships**, because from then on a shape change is a change
-to something that has been published.
+`+00:00`. That is harmless because the contract reads a missing version as 1
+(ADR 0026). **The window closed when 4.3 shipped**: the relay has published since
+2026-12-29 (ADR 0027), so a shape change is now a change to something that has been
+published.
 
 **Negative: "was this document announced?" is not a cheap question.** ADR 0012
 kept the outbox envelope event-type-agnostic and gave it no `document_id`

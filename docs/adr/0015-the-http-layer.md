@@ -1,7 +1,7 @@
 # 15. The HTTP layer: FastAPI, base64 content, and per-request use cases
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -45,7 +45,7 @@ surprise.
 
 - **`uvicorn` is deliberately not added.** 4.4 is routers and a test client;
   serving is 5.1's problem, and a dependency nothing uses is a dependency to
-  explain.
+  explain. (5.1 added it: ADR 0019.)
 
 ### How the document's content arrives
 
@@ -129,13 +129,16 @@ factory.
 
 ## Decision
 
-`api/` holds five modules: `schemas.py` (Pydantic request and response models),
-`dependencies.py` (providers that raise), `error_handling.py` (the refusal
-table), `routes.py` (four endpoints) and `app.py` (`create_app`).
+This record gives `api/` five modules: `schemas.py` (Pydantic request and response
+models), `dependencies.py` (providers that raise), `error_handling.py` (the refusal
+table), `routes.py` (the endpoints) and `app.py` (`create_app`). ADRs 0017, 0018 and
+0033 added `request_id.py`, `body_limit.py` and `write_key.py`.
 
-Four endpoints: `POST /collections` → `201`, `POST
+Five endpoints: `POST /collections` → `201`, `POST
 /collections/{collection_id}/documents` → `202`, `GET /documents/{document_id}`
-→ `200` or `404`, and `GET /outbox/backlog` → `200`. The last was added by ADR 0027:
+→ `200` or `404`, `GET /documents/{document_id}/content` → `200` or `404`, and
+`GET /outbox/backlog` → `200`. The content route returns the stored bytes (contracts
+ADR 0010). The last was added by ADR 0027:
 it is about the service and not about a document, takes no input and has no
 refusals, and it is a measurement, so it answers `200` however large the number.
 
@@ -147,8 +150,8 @@ which is not a `DomainError` and would surface as a `500`.
 
 **Every refusal has one shape, validation included.** `error_handling` registers
 one handler for domain errors, for an unknown document (`document_not_found`, an
-HTTP-layer exception, because `GetIngestionStatus` treats absence as an empty
-result rather than an error) and for FastAPI's `RequestValidationError`
+HTTP-layer exception, because the use cases that read a document treat absence as an
+empty result rather than an error) and for FastAPI's `RequestValidationError`
 (`invalid_request`). The last one's `detail` is built from each error's location
 and message only — **never its `input`**, which for a document is the base64
 content. Every route declares its `4xx` responses as `ErrorResponse`, so the
@@ -160,14 +163,14 @@ threadpool, which is the correct way to call blocking code from an async server.
 
 ## Consequences
 
-**Positive.** The whole layer is tested without a container — 20 unit tests,
-because the web layer talks only to use cases, and if it had needed a container
-the layering would already have been wrong. Four mutations confirm the tests
-bite: declaring one endpoint `async def` fails the synchronicity test; removing
-`DocumentTooLargeError` from the refusal table fails the size test; changing
-`202` to `201` fails the acceptance test; and replacing `Base64Bytes` with
-`bytes` fails two tests, because the content then silently arrives as the bytes
-of the base64 *string*.
+**Positive.** The whole layer is tested without a container — 20 unit tests when
+this was written, because the web layer talks only to use cases, and if it had
+needed a container the layering would already have been wrong. Four mutations
+confirm the tests bite: declaring one endpoint `async def` fails the synchronicity
+test; removing `DocumentTooLargeError` from the refusal table fails the size test;
+changing `202` to `201` fails the acceptance test; and replacing `Base64Bytes` with
+`bytes` fails two tests, because the content then silently arrives as the bytes of
+the base64 *string*.
 
 **Two rules now have guards rather than only reviewers.**
 `test_every_endpoint_is_synchronous` holds ADR 0007 against a future `async def`,

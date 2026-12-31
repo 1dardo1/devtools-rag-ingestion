@@ -1,7 +1,7 @@
 # 27. The relay runs as a scheduled command, and its silence is measured by backlog age
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -65,12 +65,13 @@ Redis protocol over TLS**. Results:
 - **The protocol, for what the relay does, passed on 2026-12-29.** The console box
   proved the server can do all of the above, not that `redis-py` over `rediss://`
   can. The first manual run of the workflow sent three events with the relay's own
-  client. That exercises `XADD` only. See ADR 0030.
+  client. That exercises `XADD` only. The consumer group commands passed the same way
+  on 2026-12-30, from the indexing consumer's step. See ADR 0030.
 
 Carlos enabled GitHub's emails for failed workflows (2026-12-29). No failed run has
 yet been seen to reach his inbox.
 
-**The workflow runs every 15 minutes (revised 2026-12-29).**
+**The workflow and GitHub's schedule for it (2026-12-29).**
 `.github/workflows/relay.yml` was first added with `workflow_dispatch` only, after
 Carlos approved `docs/proposals/relay-workflow.md`. It runs from a GitHub Environment
 named `relay` that holds `DATABASE_URL` and `REDIS_URL`, uses the owner's database URL
@@ -78,8 +79,9 @@ named `relay` that holds `DATABASE_URL` and `REDIS_URL`, uses the owner's databa
 30`, times out at 10 minutes and queues runs in a `relay` concurrency group without
 cancelling. The first manual run succeeded on 2026-12-29 (GitHub Actions run
 52477764288: `outcome` ok, `published` 3, `unpublished` 0, 2.6 s). The same day Carlos
-approved the schedule, `3-59/15 * * * *`, off the busiest minutes. The 60-day rule is
-mitigated by a calendar reminder only, with no monitor. The steps are in
+approved a schedule of every 15 minutes, off the busiest minutes; in the file it is now
+`4-59/15 * * * *`, and only a fallback (below). For the 60-day rule, the daily `Watchdog`
+workflow warns at 45 days without a commit on `main`. The steps are in
 `docs/runbooks/relay-workflow.md`.
 
 **Neon's allowance decided the cadence.** Carlos read these in Neon's console on
@@ -93,6 +95,10 @@ when the schedule reached `main`, to 15:22 UTC the next day, 121 runs were due a
 created**. The daily watchdog started 7.5 hours late. No run failed: the missing ones were
 never created. Others have reported the same on GitHub's forum since August 2026. So Carlos
 approved a Cloudflare Worker that starts the workflow (below).
+
+**The Worker keeps its schedule (measured 2026-12-31).** Its first run by itself was at
+16:36 UTC on 2026-12-30 (GitHub Actions run 52793318006). By 09:06 UTC the next day all 34
+runs due at minutes 6 and 36 had been created, and all succeeded.
 
 ## Options considered
 
@@ -111,9 +117,10 @@ approved a Cloudflare Worker that starts the workflow (below).
 ### Where the relay runs
 
 - **A scheduled GitHub Actions workflow running the relay with `--once`, every 15
-  minutes.** Chosen. In a public repository the minutes cost nothing, and it is
-  still a separate process from the API, as `CLAUDE.md` requires. By estimate it
-  uses about 60 of Neon's 100 free CU-hours a month, before API traffic.
+  minutes.** Chosen; since 2026-12-30 it is started every 30 minutes (above). In a
+  public repository the minutes cost nothing, and it is still a separate process
+  from the API, as `CLAUDE.md` requires. By estimate it uses about 60 of Neon's 100
+  free CU-hours a month, before API traffic.
 - **The same, every 5 minutes.** Rejected, though it was first chosen. At 0.25 CU it
   would keep Neon awake nearly all month, about 180 CU-hours by estimate against the
   free plan's 100.
@@ -140,8 +147,8 @@ approved a Cloudflare Worker that starts the workflow (below).
 
 ### Where Redis lives
 
-- **Upstash, free plan.** Chosen; the test above passed except for the protocol
-  check. Its pricing page says 500K commands a month, **250 MB** (the comparison
+- **Upstash, free plan.** Chosen; the test above passed, and so did the protocol check
+  (ADR 0030). Its pricing page says 500K commands a month, **250 MB** (the comparison
   table on the same site says 256 MB; the pricing figure is the one used) and one
   free database per account, and its
   command list includes `XADD`, `XREADGROUP`, `XACK` and `XGROUP`. A batch relay
@@ -179,7 +186,7 @@ nothing.
 
 ### Redis is Upstash's free plan
 
-Redis Cloud's free plan is the fallback if the protocol check fails. Neither goes into
+Redis Cloud's free plan is the fallback; the protocol check passed. Neither goes into
 `render.yaml`, because the relay is not a Render service.
 
 ### The silence is measured in three parts
@@ -189,13 +196,13 @@ Redis Cloud's free plan is the fallback if the protocol check fails. Neither goe
    nothing is waiting. It is the measure ADR 0016 proposed. It is an API change, so
    it gets its own pull request, and ADR 0015 and the README guard
    (`tests/unit/test_the_readme_describes_the_real_api.py`, ADR 0023) apply.
-   **The endpoint's internal design, a port and a use case, is not decided here**
-   and needs Carlos's separate approval.
+   The endpoint's internal design was not decided here. It is built, with the port
+   `EventBacklog` and the use case `GetEventBacklog`.
 2. **The relay writes one JSON log line per run** with the same two numbers (ADR
    0016's mechanism), so "nothing pending" is distinguishable from "did not run".
 3. **`--once` exits non-zero if, after its run, the oldest unpublished row is older
-   than a threshold**, so the failed workflow run is the alert. 30 minutes is
-   suggested; the exact value is left to the relay's own proposal.
+   than a threshold**, so the failed workflow run is the alert. The threshold is
+   30 minutes, the command's default and what the workflow passes.
 
 The health check Render uses stays `/openapi.json` and must not touch the
 database, or it would keep Neon awake (ADR 0025). The new endpoint is separate
@@ -204,8 +211,8 @@ from it.
 ### What this does not decide
 
 The relay's internals (`FOR UPDATE SKIP LOCKED`, publish-then-mark, batch size,
-retries) get their own proposal as 4.3. The retrieval service's hosting is not
-decided either.
+retries) got their own proposal and are ADRs 0028 to 0030. The retrieval service's
+hosting is that repository's ADR 0011.
 
 ## Consequences
 
@@ -228,8 +235,10 @@ would stop relaying without any change on our side.
 
 **Negative, the residual hole: if GitHub stops running the workflow, nothing
 fails, and the silence returns.** Whether disabled or skipped, no run fails and so
-no alert fires. Only `GET /outbox/backlog` shows it, and someone has to look. A
-free external monitor polling the endpoint would close the hole. **It was not
+no alert fires. `GET /outbox/backlog` shows it to whoever looks, and the daily
+`Watchdog` workflow opens an issue when the backlog is over an hour old or no relay run
+has succeeded for two hours. **The hole is narrower, not closed:** GitHub starts the
+watchdog too. A free external monitor polling the endpoint would close it. **It was not
 evaluated and is not part of this decision.**
 
 **Negative: the age alarm sees less than it seems to.** `--once` drains the outbox

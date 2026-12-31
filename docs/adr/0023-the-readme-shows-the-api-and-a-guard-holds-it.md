@@ -1,7 +1,7 @@
 # 23. The README shows the API, and a guard holds it
 
 - **Status:** Accepted
-- **Last revised:** 2026-09-14
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -18,8 +18,8 @@ Reading it also turned up three claims that had stopped being true, which matter
 more than any of them individually:
 
 - `infrastructure/` was described as holding an "outbox relay" and a "Redis
-  publisher". **Neither is written.** 4.3 is blocked, so the README described a
-  more finished service than exists.
+  publisher". **Neither was written then.** 4.3 was blocked, so the README described a
+  more finished service than existed.
 - "These five commands are exactly what CI runs" — CI has three jobs now, two of
   which run no commands from that list.
 - A `<!-- TODO: extend at Phase 5 -->` left from before the container and the
@@ -55,7 +55,8 @@ So it checks the two things that actually drift, in both directions:
 
 1. Every route, field name and refusal `code` the README shows still exists — the
    routes and fields against the generated OpenAPI document, and the codes against
-   the `_REFUSALS` table itself rather than a second hand-written list.
+   the `_REFUSALS` table itself, plus the constants for the refusals that are not the
+   domain's, rather than a second hand-written list.
 2. The README still mentions each of them. Without this half, deleting the whole
    "What it accepts" section would leave the first half passing, since it would
    then be asserting that the API matches a list in a test file — which is not what
@@ -69,8 +70,9 @@ kept it.
 ## Decision
 
 `README.md` rewritten around what a reader needs in the order they need it: why
-the service exists, **what it accepts** with three working `curl` commands and the
-full refusal table, how to run the whole stack in one command, how to work on it,
+the service exists, **what it accepts** with working `curl` commands (three when this
+was written; the content and backlog routes have since added theirs) and the full
+refusal table, how to run the whole stack in one command, how to work on it,
 how it is built, and what is not done.
 
 `tests/unit/test_the_readme_describes_the_real_api.py` holds the API section
@@ -89,9 +91,11 @@ That found one error in the example: `ingested_at` was written as
 Corrected to what it actually returns. A guard on field *names* would never have
 caught that, which is worth knowing about the guard's reach.
 
-**A "What is not done" section, stated as fact rather than as a plan.** The relay
-does not exist, so nothing drains the outbox; there is no public deployment; there
-is no health endpoint, so the compose health check probes `/openapi.json`. A README
+**A "What is not done" section, stated as fact rather than as a plan.** When this was
+written it named the relay and the public deployment, and both exist now (ADRs 0027 and
+0025). Today it says that the relay is not continuous, that a status is only as fresh
+as the last run, that nothing schedules the outbox cleanup, that there is no rate limit,
+and that there is no health endpoint, so the health checks probe `/openapi.json`. A README
 that lists only what works is a sales document, and this repository's value to a
 reader is the opposite of that.
 
@@ -117,7 +121,7 @@ produce reference material rather than an explanation, and the explanation is wh
 7.3 asked for.
 
 **Negative: a count was removed rather than guarded.** The README said "the 238
-tests"; it is 245 now. Rather than add a guard for a number nobody reads twice, the
+tests"; it was 245 by then. Rather than add a guard for a number nobody reads twice, the
 sentence no longer states one. Not every fact is worth a test, and saying which is
 which is part of the decision.
 

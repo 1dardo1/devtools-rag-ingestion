@@ -1,7 +1,7 @@
 # 17. The composition root
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-29
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -137,12 +137,12 @@ always UTC.
 
 ## Consequences
 
-**Positive.** Phase 4's completion criterion is now half met and verified by
+**Positive.** This met half of Phase 4's completion criterion, verified by
 machine rather than by hand: `ROADMAP.md` asks that "posting a document over HTTP
 produces a row in Postgres and a message in Redis", and
 `test_a_document_posted_over_http_reaches_postgres_with_its_outbox_row` proves
 the PostgreSQL half, outbox row included, with `published_at` still null. The
-Redis half is 4.3.
+Redis half came with 4.3, and CI's `compose` job proves it (ADR 0021).
 
 **Mutations confirm the wiring claims.** Building the publisher on its own
 connection fails two tests; never committing fails six.

@@ -1,7 +1,7 @@
 # 28. The relay publishes then marks each batch inside one locked transaction
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -11,8 +11,8 @@ transactional outbox. ADR 0012 says the outbox orders rows by assignment, not by
 commit, so the relay cannot promise order across batches.
 
 ADR 0027 decided where the relay runs and how its silence is read: a command,
-`python -m rag_ingestion.relay`, with `--once` run from a scheduled workflow every
-15 minutes, and a silence measured by the age of the oldest unpublished row. This
+`python -m rag_ingestion.relay`, with `--once` run from a workflow started every
+30 minutes, and a silence measured by the age of the oldest unpublished row. This
 record decides something else, which is how one run moves rows across: what a
 batch is, what is locked, in what order a row is sent and marked, and what happens
 when a send fails.

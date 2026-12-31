@@ -1,7 +1,7 @@
 # 29. The Redis stream is bounded by an approximate count of 100000 messages
 
 - **Status:** Accepted
-- **Last revised:** 2026-12-30
+- **Last revised:** 2026-12-31
 
 ## Context
 
@@ -27,8 +27,9 @@ The fallback broker, Redis Cloud's free plan, has 30 MB, as ADR 0027 records. At
 same estimate, 100000 events do not fit in it. The bound below is therefore tied to
 the Upstash choice, and would have to be recomputed before a switch.
 
-The retention a consumer needs is not known. The retrieval repository exists but is
-empty, and it has not stated how long it can be down.
+The retention a consumer needs is not known. The retrieval service is built and
+consumes this stream, in runs started by hand for now (its ADR 0011), and it has not
+stated how long it can be down.
 
 **Where the facts came from.** The approved proposal
 `docs/proposals/relay-internals.md`, decision 5, approved by Carlos on 2026-11-26,
@@ -42,7 +43,7 @@ which decided the bound. The `XACK` behaviour was checked against a local Redis 
 - **Trimming by age, with `MINID`.** Rejected for now. It is the more honest bound
   for a consumer that may be down for a week, because it states how long a message
   is kept. It needs the retention window agreed with the retrieval service, and that
-  service does not exist yet, so the window would be a guess dressed as an agreement.
+  service did not exist yet, so the window would be a guess dressed as an agreement.
 - **No trimming.** Rejected. The stream reaches the plan's limit in time, and then
   every `XADD` fails. The relay can no longer publish, the backlog grows, and the
   failure arrives when the service is least able to absorb it.
@@ -56,8 +57,8 @@ record said `rag:events`, changeable through `RELAY_STREAM_NAME`; neither exists
 
 The count is approximate, because the `~` form is cheaper for Redis than an exact
 bound. Redis's documentation describes the approximate form as allowed to keep
-somewhat more than the count. That behaviour is taken from the documentation and was
-not measured here.
+somewhat more than the count. The test of 2026-12-12 saw it on Upstash: `MAXLEN ~ 100`
+let a stream reach 200 before trimming it to 100 or 101 (ADR 0027).
 
 ## Consequences
 
